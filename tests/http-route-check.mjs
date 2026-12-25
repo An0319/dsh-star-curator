@@ -1,4 +1,4 @@
-// End-to-end route test: fake webServer + fake req/res. No network. Self-builds a temp DB.
+// End-to-end route test: fake webServer + fake req/res + fake fetch（不碰外网）. Self-builds a temp DB.
 import { EventEmitter } from 'node:events'
 import { readFileSync, existsSync, unlinkSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -71,8 +71,22 @@ if (!holdout) {
   ok(of.status === 400 && of.json && of.json.code === 2, 'owned/fetch no token -> 400 got ' + of.status + ' ' + JSON.stringify(of.json))
   // D8-22-3：刷新星标路由必须在位；没令牌也放行——走免登录公开模式（公开星标是公开数据），
   // 但必须自报 mode=public，且绝不冒充全量对账。
-  const rf = await call(server, '/dsh-star-curator/refresh', 'POST', {})
+  // 2026-12-26：这一调用真会走网络（匿名 GET /users/:user/starred）——CI 共享出口 IP 会被 GitHub 403 限流，
+  // 同一份代码在 GitHub Actions 上时绿时红。测试必须自己兜住 fetch：只验路由行为，不碰外网。
+  const realFetch = globalThis.fetch
+  const fetched = []
+  globalThis.fetch = async (url) => {
+    fetched.push(String(url))
+    return new Response('[]', { status: 200, headers: { 'content-type': 'application/json', 'x-ratelimit-remaining': '59' } })
+  }
+  let rf
+  try {
+    rf = await call(server, '/dsh-star-curator/refresh', 'POST', {})
+  } finally {
+    globalThis.fetch = realFetch
+  }
   ok(rf.status === 200 && rf.json && rf.json.mode === 'public', 'refresh no token -> public mode got ' + rf.status + ' ' + JSON.stringify(rf.json && rf.json.mode))
+  ok(fetched.length >= 1 && /\/users\/.+\/starred/.test(fetched[0]) && fetched.every((u) => u.startsWith('https://api.github.com/')), '匿名公开模式只打公开端点：' + JSON.stringify(fetched))
   const db = new DatabaseSync(dbPath)
   const n = db.prepare('SELECT COUNT(*) AS n FROM unstar_audit').get().n
   ok(n >= 2, 'audit rows >=2 got ' + n)
