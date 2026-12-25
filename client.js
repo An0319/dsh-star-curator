@@ -324,6 +324,110 @@ function createWorkbenchUI(React) {
     const h = React.createElement
     const W = createWorkbenchUI(React)
 
+    // D1：库里的评定状态经 normalizeStatus() 输出中文（已确认/待确认），按钮与统计必须先归一成
+    // 英文键再比较；同时兼容旧的英文值，旧夹具与旧库不破。
+    var STATUS_KEY = { '已确认': 'confirmed', '待确认': 'pending', confirmed: 'confirmed', pending: 'pending' }
+    function statusKey(v) {
+      var s = String(v == null ? '' : v)
+      return STATUS_KEY[s] || 'pending'
+    }
+    function computeStats(all, signal) {
+      var stat = { confirmed: 0, pending: 0, tagged: 0, hot: 0 }
+      ;(all || []).forEach(function (c) {
+        if (statusKey(c && c.status) === 'confirmed') stat.confirmed += 1
+        else stat.pending += 1
+        if (c && Array.isArray(c.tags) && c.tags.length) stat.tagged += 1
+        var g = signal && signal[c.repo_id]
+        if (g && g.hot) stat.hot += 1
+      })
+      return stat
+    }
+
+    // D1-3：设置项按 type 分流渲染——text 出文本框（不再被画成数字框、提示不再拼 undefined），
+    // int 保持原样（type=number + 「单位 · 默认 · 范围」提示）。
+    function renderSettingField(s, value, onChange) {
+      if (s && s.type === 'text') {
+        var maxLen = s.maxLen == null ? '' : ' · 最多 ' + s.maxLen + ' 字符'
+        return h('label', { key: s.key, className: 'gs-field' },
+          h('span', { className: 'gs-field-label' }, s.label),
+          h('input', {
+            type: 'text', maxLength: s.maxLen == null ? undefined : s.maxLen, autoComplete: 'off', spellCheck: false,
+            'aria-label': s.label,
+            value: value == null ? '' : String(value),
+            onChange: function (e) { if (onChange) onChange(s.key, e.target.value) },
+          }),
+          h('em', { className: 'gs-field-hint' }, '文本' + maxLen))
+      }
+      return h('label', { key: s.key, className: 'gs-field' },
+        h('span', { className: 'gs-field-label' }, s.label),
+        h('input', {
+          type: 'number', min: s.min, max: s.max, step: 1,
+          'aria-label': s.label,
+          value: value == null ? '' : String(value),
+          onChange: function (e) { if (onChange) onChange(s.key, e.target.value === '' ? '' : Number(e.target.value)) },
+        }),
+        h('em', { className: 'gs-field-hint' }, s.unit + ' · 默认 ' + s.def + ' · 范围 ' + s.min + '–' + s.max))
+    }
+
+    // D2：固定策略只读披露（不渲染成可编辑框；值来自后端 settingsPolicy）
+    function policyLineOf(p) {
+      if (!p) return ''
+      return p.key === 'backupKeep'
+        ? (p.label + '只留最近 ' + p.value + ' ' + p.unit)
+        : (p.label + ' ' + p.value + ' ' + p.unit)
+    }
+    function policyTextOf(policy) {
+      return (Array.isArray(policy) ? policy : []).map(policyLineOf).join('／')
+    }
+
+    // D3：fresh 口径定稿——上次完整拉取时间 ≠ GitHub 当前状态
+    function utcStamp(iso) {
+      var s = String(iso || '')
+      var m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/.exec(s)
+      return m ? (m[1] + ' ' + m[2]) : (s || '—')
+    }
+    function syncTextOf(sync) {
+      var t = sync && sync.last_ok_at ? utcStamp(sync.last_ok_at) : '—'
+      return '本地状态 · 上次完整拉取：' + t + ' UTC（不等于 GitHub 当前）'
+    }
+
+    // M9①：Enter 快捷键只在非交互控件上生效——焦点在输入框、文本域、按钮、下拉框上时一律让位。
+    function isTypingTarget(el) {
+      if (!el) return false
+      var tag = String(el.tagName || '').toUpperCase()
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'SELECT' || el.isContentEditable === true
+    }
+
+    // M9②：写请求统一检查 r.ok；失败必须把后端错误显式抛给界面，不能吞掉当成功再重读。
+    function writeJson(path, payload) {
+      return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload || {}) })
+        .then(function (r) {
+          return r.json().catch(function () { return null }).then(function (j) {
+            if (!r.ok) throw new Error((j && (j.error || j.message)) || ('写入失败：' + r.status))
+            return j
+          })
+        })
+    }
+
+    // M5：待处理标记按 repo_id 建键；卡片缺 repo_id 时按 full_name 回落到库里的 repo_id（纯桥接）。
+    function pendingKeySet(facts, pending) {
+      var idByName = {}
+      var factIds = {}
+      ;(facts || []).forEach(function (f) {
+        if (!f) return
+        if (f.repo_id != null) factIds[Number(f.repo_id)] = true
+        if (f.full_name && f.repo_id != null) idByName[f.full_name] = Number(f.repo_id)
+      })
+      var out = {}
+      ;(pending || []).forEach(function (s) {
+        if (!s) return
+        var rid = s.repo_id != null ? Number(s.repo_id) : (s.full_name && idByName[s.full_name] != null ? idByName[s.full_name] : null)
+        if (rid == null || !factIds[rid]) return
+        out[rid] = true
+      })
+      return out
+    }
+
     // ── 功能契约表（D8-16 兼容钩子）──────────────────────────────────────────
     // 每个功能 = 一个稳定 id + 前端实现符号 + 后端路由 + 契约测试文件。
     // 插件升级（换 vendored workbench kit / 改 schema / 改槽位）时：
@@ -527,7 +631,7 @@ function createWorkbenchUI(React) {
         })))
       defs.push(h('dt', { key: 'k9' }, '评定'),
         h('dd', { key: 'v9' }, h(SegRow, {
-          value: c.review_status || c.status || 'pending',
+          value: statusKey(c.review_status || c.status || 'pending'),
           options: STATUS_OPTS.map(function (s) { return [s[0], s[1]] }),
           onChange: function (v) { if (props.onStatus) props.onStatus(c.repo_id, v) },
         })))
@@ -752,7 +856,7 @@ function createWorkbenchUI(React) {
         } catch (e) { rfSet({ busy: false, msg: '刷新失败：' + String((e && e.message) || e) }) }
       }
       const refreshBar = h('div', { className: 'w-actions', style: { padding: '10px 18px 0' } },
-        h(W.Button, { disabled: rf.busy, onClick: doRefresh }, rf.busy ? '刷新中…' : '刷新星标'),
+        h(W.Button, { disabled: rf.busy, onClick: doRefresh, title: '联网读取 GitHub 星标（只读 GET，不改 GitHub）' }, rf.busy ? '刷新中…' : '刷新星标'),
         pendingCount > 0 ? h(W.Button, {
           variant: 'ghost',
           onClick: function () { setOnlyPending(!onlyPending) },
@@ -771,7 +875,7 @@ function createWorkbenchUI(React) {
       const listRef = React.useRef([]), allRef = React.useRef([])
       React.useEffect(function () {
         if (typeof window === 'undefined' || !window.addEventListener) return undefined
-        function isTyping(el) { return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true) }
+        function isTyping(el) { return isTypingTarget(el) }
         function onKey(e) {
           if (!e || !e.key) return
           if (e.key === '/' && !isTyping(e.target)) {
@@ -864,14 +968,7 @@ function createWorkbenchUI(React) {
         h('span', { className: 'w-muted' }, '共 ' + shown.length + ' 个'),
         h(W.Button, { variant: mode ? 'primary' : 'ghost', onClick: function () { if (mode) exitMode(); else setMode(true) } }, mode ? '退出批量' : '批量改'),
         h(W.Button, { icon: 'copy', onClick: function () { downloadCsv('starledger-' + new Date().toISOString().slice(0, 10) + '.csv', toCsv(shown)) } }, '导出 CSV'))
-      const stat = { confirmed: 0, pending: 0, tagged: 0, hot: 0 }
-      all.forEach(function (c) {
-        if (c.status === 'confirmed') stat.confirmed += 1
-        else stat.pending += 1
-        if ((c.tags || []).length) stat.tagged += 1
-        const g = signal[c.repo_id]
-        if (g && g.hot) stat.hot += 1
-      })
+      const stat = computeStats(all, signal)
       // 界面不写解释性文字：释义一律放 title（悬停可见），不占版面
       const statsBar = h('div', {
         className: 'w-toolbar gs-stats',
@@ -994,9 +1091,11 @@ function createWorkbenchUI(React) {
         rows.map(function (c) { return h(PendingCard, { key: c.full_name, c: c }) }))
     }
 
-    // D8-18-10（诉求 5）：本页回答「数据对不对、参数在哪调」。
-    // 上半是健康计数（schema/仓数/标签/审计/体积/备份/同步），下半是四个真能改行为的可调项，
-    // 写入 POST /settings → panel_settings 表。破坏性动作（清库/删备份）只说明，不给按钮。
+    // D8-18-10（诉求 5）／D2：本页回答「数据对不对、参数在哪调」。
+    // 上半是健康计数（schema/仓数/标签/审计/体积/备份/同步）；下半是两项真正可调且会生效的设置
+    // （涨星阈值、OAuth App Client ID），写入 POST /settings → panel_settings 表。
+    // 撤销窗口／审计保留／备份保留是代码里的固定策略，只以「固定策略（只读）」文字披露，不给编辑框。
+    // 破坏性动作（清库/删备份）只说明，不给按钮。
     function ConfigPage(props) {
       const vm = props.vm || {}
       const health = vm.health || {}
@@ -1006,10 +1105,12 @@ function createWorkbenchUI(React) {
       const ms = React.useState(''), msg = ms[0], setMsg = ms[1]
       const bs = React.useState(false), saving = bs[0], setSaving = bs[1]
       const d = draft || cur
-      const syncs = vm.syncs || (vm.sync ? [vm.sync] : [])
-      const syncText = syncs.length
-        ? syncs.map(function (s) { return (s.scope || 'starred') + ':' + s.state + (s.last_ok_at ? '（' + relTime(s.last_ok_at) + '）' : '') }).join('　')
-        : '无记录'
+      const syncList = (Array.isArray(vm.syncs) && vm.syncs.length) ? vm.syncs : (vm.sync ? [vm.sync] : [])
+      const starredSync = syncList.filter(function (s) { return (s.scope || 'starred') === 'starred' })[0] || vm.sync || null
+      const otherSyncs = syncList.filter(function (s) { return s && s.scope && s.scope !== 'starred' })
+      const syncText = syncTextOf(starredSync) + otherSyncs.map(function (s) {
+        return '　' + s.scope + ' · 上次完整拉取：' + (s.last_ok_at ? utcStamp(s.last_ok_at) + ' UTC' : '—')
+      }).join('')
       // ── D8-19-7 · GitHub 登录（定稿：星策V2-界面定稿-2026-12-24.md §一①）
       const as = React.useState(null), auth = as[0], setAuth = as[1]
       const tds = React.useState(''), tok = tds[0], setTok = tds[1]
@@ -1187,7 +1288,7 @@ function createWorkbenchUI(React) {
         ['星标数', String(vm.total == null ? '—' : vm.total)],
         ['自有仓库数', String((vm.owned || []).length)],
         ['标签', ((vm.tagIndex || []).length) + ' 种' + (health.tagRows == null ? '' : ' / ' + health.tagRows + ' 条')],
-        ['审计行数', (vm.auditRows == null ? '—' : vm.auditRows) + ' / 上限 ' + (cur.auditKeep || vm.auditKeep || 500) + '（撤销窗口 ' + (cur.undoWindowHours || vm.undoWindowHours || 24) + ' 小时）'],
+        ['审计行数', (vm.auditRows == null ? '—' : vm.auditRows) + ' / 上限 ' + (vm.auditKeep == null ? 500 : vm.auditKeep) + '（撤销窗口 ' + (vm.undoWindowHours == null ? 24 : vm.undoWindowHours) + ' 小时）'],
         ['库体积', [humanBytes(health.dbBytes) + '　', h('span', { className: 'gs-mono' }, vm.dbPath || 'star_ledger.db')]],
         ['备份', (bk.count == null ? '—' : bk.count + ' 份') + (bk.bytes ? '（合计 ' + humanBytes(bk.bytes) + '）' : '') + (bk.newest ? '　最新 ' + String(bk.newest).replace(/^.*\.bak-/, 'bak-') : '')],
         ['上次同步', syncText],
@@ -1218,16 +1319,16 @@ function createWorkbenchUI(React) {
         }
       }
       const fields = spec.map(function (s) {
-        return h('label', { key: s.key, className: 'gs-field' },
-          h('span', { className: 'gs-field-label' }, s.label),
-          h('input', {
-            type: 'number', min: s.min, max: s.max, step: 1,
-            'aria-label': s.label,
-            value: d[s.key] == null ? '' : String(d[s.key]),
-            onChange: function (e) { setOne(s.key, e.target.value === '' ? '' : Number(e.target.value)) },
-          }),
-          h('em', { className: 'gs-field-hint' }, s.unit + ' · 默认 ' + s.def + ' · 范围 ' + s.min + '–' + s.max))
+        return renderSettingField(s, d[s.key], setOne)
       })
+      const policy = Array.isArray(vm.settingsPolicy) && vm.settingsPolicy.length
+        ? vm.settingsPolicy
+        : [
+            { key: 'undoWindowHours', label: '撤销窗口', value: vm.undoWindowHours == null ? 24 : vm.undoWindowHours, unit: '小时' },
+            { key: 'auditKeep', label: '审计保留', value: vm.auditKeep == null ? 500 : vm.auditKeep, unit: '条' },
+            { key: 'backupKeep', label: '数据库备份', value: vm.backupKeep == null ? 3 : vm.backupKeep, unit: '份' },
+          ]
+      const policyText = policyTextOf(policy)
       const patItems = ((auth && auth.checklist) || []).map(function (x, i) {
         return h('li', { key: 'pat' + i, className: 'gs-mono' }, x)
       })
@@ -1513,7 +1614,6 @@ function createWorkbenchUI(React) {
             return h('li', { key: 'hp' + i }, h('strong', null, it[0]), '：', it[1])
           })))
       return h('div', { className: 'w-content-pad w-stack' },
-        h('p', { className: 'w-muted' }, '这一页是「体检表 + 旋钮」：上面的数字用来核对数据是否正常，下面的四个参数直接改、直接生效（写本地库 panel_settings，不联网）。'),
         h('dl', { className: 'w-definition' }, defs),
         h('div', { className: 'w-section-title' }, '可调项'),
         h('div', { className: 'gs-settings' }, fields),
@@ -1521,9 +1621,10 @@ function createWorkbenchUI(React) {
         h('div', { className: 'w-actions' },
           h(W.Button, { variant: 'primary', disabled: saving || !draft, onClick: save }, saving ? '保存中…' : '保存参数'),
           h(W.Button, { variant: 'ghost', disabled: !draft, onClick: function () { setDraft(null); setMsg('') } }, '还原')),
+        h('div', { className: 'w-section-title' }, '固定策略（只读）'),
+        h('p', { className: 'w-muted gs-policy' }, policyText),
         authBlock,
         uploadBlock,
-        h('p', { className: 'w-muted' }, '刷新只重读本地库，不会联网拉 GitHub；清理备份、清库这类破坏性动作不在面板里提供（由本地脚本 + 双钥匙做）。'),
         helpBlock)
     }
 
@@ -1586,35 +1687,31 @@ function createWorkbenchUI(React) {
       }, [])
       const act = async (id, action) => {
         try {
-          await fetch('/dsh-star-curator/action', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: id, action: action }) })
+          await writeJson('/dsh-star-curator/action', { id: id, action: action })
           await load()
         } catch (e) { setErr(String((e && e.message) || e)) }
       }
       const note = async (id, text) => {
         try {
-          await fetch('/dsh-star-curator/note', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repo_id: id, note: text }) })
+          await writeJson('/dsh-star-curator/note', { repo_id: id, note: text })
           await load()
         } catch (e) { setErr(String((e && e.message) || e)) }
       }
       // D8-20-2：意图一句话（≤30 字）。它是"收藏"变成"待办"的开关，所以与备注分开走一条写。
       const intent = async (id, text) => {
         try {
-          const r = await fetch('/dsh-star-curator/intent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repo_id: id, value: text }) })
-          if (!r.ok) { const j = await r.json().catch(function () { return null }); throw new Error((j && j.error) || ('写入失败：' + r.status)) }
+          await writeJson('/dsh-star-curator/intent', { repo_id: id, value: text })
           await load()
         } catch (e) { setErr(String((e && e.message) || e)) }
       }
       const cat = async (id, category) => {
         try {
-          await fetch('/dsh-star-curator/category', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repo_id: id, category: category }) })
+          await writeJson('/dsh-star-curator/category', { repo_id: id, category: category })
           await load()
         } catch (e) { setErr(String((e && e.message) || e)) }
       }
       const post = async (path, payload) => {
-        const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload || {}) })
-        let j = null
-        try { j = await r.json() } catch (_) {}
-        if (!r.ok) throw new Error((j && (j.error || j.message)) || String(r.status))
+        const j = await writeJson(path, payload)
         await load()
         return j
       }
@@ -1636,16 +1733,9 @@ function createWorkbenchUI(React) {
       const suggestionsCount = ((vm && vm.suggestions) || []).filter(function (s) { return ['proposed', 'agreed', 'postponed'].indexOf(s.status) >= 0 }).length
       // D8-22-3：待处理名单取自推演卡（vm.pending），不是 unstar_suggestions 表——
       // 那张表在真库里一直是空的，所以老逻辑一个标都打不上（维护者 2026-12-24 实证）。
-      const factIds = {}
-      ;((vm && vm.facts) || []).forEach(function (f) { factIds[f.repo_id] = true })
-      const pendingMap = {}
-      let pendingNum = 0
-      ;((vm && vm.pending) || []).forEach(function (s) {
-        if (s.repo_id == null || !factIds[Number(s.repo_id)]) return
-        if (pendingMap[Number(s.repo_id)]) return
-        pendingMap[Number(s.repo_id)] = true
-        pendingNum += 1
-      })
+      // M5：卡片已带 repo_id；万一缺字段则按 full_name 回落到库里的 repo_id。
+      const pendingMap = pendingKeySet(vm && vm.facts, vm && vm.pending)
+      const pendingNum = Object.keys(pendingMap).length
       const tabs = [
         { id: 'owned', label: '我的仓库', count: vm && vm.owned ? vm.owned.length : undefined },
         { id: 'stars', label: 'Stars 收藏', count: vm ? Number(vm.total || 0) : undefined },
@@ -1653,7 +1743,7 @@ function createWorkbenchUI(React) {
         { id: 'config', label: '数据与健康' },
       ]
       let content
-      if (err) content = h(W.Status, { tone: 'error' }, '加载失败：' + err + '（点右上「刷新」重试）')
+      if (err) content = h(W.Status, { tone: 'error' }, '加载失败：' + err + '（点右上「重新读取」重试）')
       else if (!vm) content = h(Skeleton, { rows: 6 })
       else if (tab === 'owned') content = h(OwnedPage, { vm: vm, onOwnedFetch: function () { return post('/dsh-star-curator/owned/fetch') } })
       else if (tab === 'pending') content = h(SuggestPage, { vm: vm, onAction: act })
@@ -1696,13 +1786,13 @@ function createWorkbenchUI(React) {
           ? ('共 ' + Number(vm.total || 0) + ' 个星标'
               + (pendingNum ? ' · 待处理 ' + pendingNum : '')
               + (hot ? ' · ' + hot + ' 个在涨星' : '')
-              + (vm.sync ? ' · ' + vm.sync.state + ' · ' + (vm.sync.last_ok_at || '') : ''))
+              + (vm.sync ? ' · ' + syncTextOf(vm.sync) : ''))
           : 'GitHub 星标治理',
         actions: h('div', { className: 'w-actions' },
           vm && vm.undoable
             ? h(W.Button, { icon: 'undo', onClick: undo }, '撤销上一次改动')
             : null,
-          h(W.Button, { icon: 'refresh', variant: 'primary', disabled: busy, onClick: load }, busy ? '刷新中…' : '刷新')),
+          h(W.Button, { icon: 'refresh', variant: 'primary', disabled: busy, onClick: load, title: '只重读本地库，不联网' }, busy ? '读取中…' : '重新读取')),
       }, banner, h(W.Tabs, { items: tabs, value: tab, onChange: setTab, label: '星策分区' }, content))
     }
 
@@ -1827,7 +1917,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
     })
     return module.exports
   },

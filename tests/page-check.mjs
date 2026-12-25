@@ -244,7 +244,7 @@ function devTest() {
   check(dev, 'stars tab count stays the full total (no hidden subtraction)',
     /id: 'stars', label: 'Stars 收藏', count: vm \? Number\(vm\.total \|\| 0\)/.test(SRC) && !/Number\(vm\.total \|\| 0\) - pendingNum/.test(SRC))
   check(dev, 'pending marks come from dialectic cards, not the empty suggestions table',
-    SRC.includes('((vm && vm.pending) || [])'))
+    SRC.includes('pendingKeySet(vm && vm.facts, vm && vm.pending)'))
   // D8-22-1：没配 client_id 时按钮不许消失，且点它先把你送到 GitHub 建 App 页
   check(dev, 'login button survives missing client id',
     SRC.includes('onClick: needCid ? function () { setShowCid(true); openOauthAppPage() } : startLogin'))

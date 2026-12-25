@@ -5,7 +5,14 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 ## 安装（第一次用先看这里）
 
 - **要求**：DeepSeek Harness（DSH）桌面端；Node `^22.19.0 || >=24.0.0`。
-- **安装**：把本仓库放到 DSH 插件目录 `~/.dsh/plugins/dsh-star-curator`（Windows：`%USERPROFILE%\.dsh\plugins\dsh-star-curator`），重启 DSH；左侧主导航出现「星策」即装好。
+- **第一步 · 放插件目录**：把本仓库放到 DSH 插件目录 `~/.dsh/plugins/dsh-star-curator`（Windows：`%USERPROFILE%\.dsh\plugins\dsh-star-curator`）。
+- **第二步 · 在 profile 里注册**：编辑桌面端 profile 的 `package.json`（`~/.dsh/profiles/desktop/package.json`）：
+  1. `dependencies` 加一行 `"dsh-star-curator": "link:<插件目录绝对路径>"`（指向你放好的 `dsh-star-curator` 目录）；
+  2. `dsh.profile.bundles` 数组末尾追加 `"dsh-star-curator"`；
+  3. 重启 DSH，左侧主导航出现「星策」即装好。
+  > 注意：DSH 的 hub 更新会先摘掉 `dsh.profile.bundles` 里的注册行、失败不补回。星策不走 hub 自动更新；手动更新代码后请确认注册行仍在。
+- **数据在哪**：唯一状态根 `${DSH_HOME}/d8-star/`（默认 `~/.dsh/d8-star/`）——本地库 `star_ledger.db`、备份 `star_ledger.db.bak-*`（只留最近 3 份）、保险箱 `secret.vault` 都落在这里。首次启动缺库时按包内 schema 自动建空库，不会 500 卡死。
+- **旧库升级**：`python migrate.py status` → `python migrate.py up`（公开包根目录已附 `migrate.py` 与 `dbpath.py`；升级前自动备份，同样只留最近 3 份）。备份/恢复：`python backup_db.py --restore <bak>`（恢复前校验备份的 `schema_version` 与 `repo_facts.starred` 列，不合格拒恢复；该脚本在作者本地 `D8 星策/` 目录）。
 - **它能做什么**：给你自己的 GitHub 星标和自有仓库做分类、多标签、价值级、备注、批量与撤销、价值雷达、数据体检。
 - **它不做什么**：**只读写本地库，零 GitHub 写**——不会替你取消星标，不会改任何远端仓库。
 - **数据**：全部在本地 SQLite（`star_ledger.db`），不上传任何服务器。
@@ -30,13 +37,15 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 - **我的仓库**：主从。列表给 ★/语言/最近推送（相对）/已归档；详情给 星标·Fork、未结 Issue、语言、最近推送（相对+绝对）、
   活跃/归档、开源协议、主页、Topics、简介、抓取时间、Repo ID，动作「在 GitHub 打开」「复制信息」。
   字段来源 `refresh_owned_repos.py`（GitHub repos API 匿名只读 GET，零写）。
-- **数据与健康**（v0.4.10 起，原「配置与管理」）：体检表（schema/星标数/自有仓数/标签/审计行数+上限+撤销窗口/库体积/备份份数/上次同步）
-  ＋ 四个可调项写 `panel_settings`（涨星阈值/撤销窗口/备份保留/审计保留），保存即生效。破坏性动作（清库、删备份）**不出按钮**。
+- **数据与健康**（v0.4.10 起，原「配置与管理」）：体检表（schema/星标数/自有仓数/标签/审计行数+上限+撤销窗口/库体积/备份份数/上次完整拉取时间）
+  ＋ **两项真正可调的设置**写 `panel_settings`（涨星阈值、OAuth App Client ID），保存即生效；
+  撤销窗口 24 小时／审计保留 500 条／数据库备份只留最近 3 份是固定策略，只以「固定策略（只读）」文字披露，不给编辑框。破坏性动作（清库、删备份）**不出按钮**。
 
 ## 版本与 schema
-- 插件版本 `0.4.18`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v9**
-  （`owned_facts` 增 `forks_count/open_issues_count/license_spdx/homepage`；新增 `panel_settings(key,value,updated_at)`）。
-- 旧库升级：`python "D8 星策/migrate.py" status` → `up`（先 `backup_db.py`，迁移工具自己也会备份）。
+- 插件版本 `0.4.19`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v11**
+  （v9：`owned_facts` 补 `forks_count/open_issues_count/license_spdx/homepage` + `panel_settings`；v10：`repo_facts.intent`；v11：`repo_facts.starred/unstared_at` 取消对账）。
+- 旧库升级：`python migrate.py status` → `up`（公开包根目录附 `migrate.py` + `dbpath.py`；工作区里也可跑 `D8 星策/migrate.py`；迁移前自动备份且只留最近 3 份）。
+- 备份与恢复：`python backup_db.py`（默认只留最近 3 份）；`python backup_db.py --restore <bak>` 恢复前比对备份 `schema_version` 与 `repo_facts.starred` 列，缺列或版本不符即拒恢复。
 
 ## 界面铁律
 - 列表按分类分组、组头吸顶并带「· N」计数；
@@ -51,7 +60,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 ```bash
 node tests/gen-contract.mjs          # 改功能表后重新生成 contract.json
 node tests/feature-contract-check.mjs # 校验：前端符号在、后端路由两端在、测试文件在、json 未过期
-npm test                             # 全套 15 套件 dev + holdout（第一项就是契约核对）
+npm test                             # 全套 40 套件 / 59 项（dev + holdout，第一项就是契约核对）
 ```
 
 新增功能：先在 `FEATURE_CONTRACT` 登记（id / front / back / test），再写实现与测试。
@@ -75,7 +84,7 @@ npm test                             # 全套 15 套件 dev + holdout（第一�
 
 ## 测试
 ```bash
-npm test                        # 全套（15 套件 26 项，dev + holdout）
+npm test                        # 全套（40 套件 / 59 项，dev + holdout）
 node tests/run-all.mjs          # 同上（npm test 的实体）
 node tests/feature-contract-check.mjs   # 只核对功能契约（47 条，含 schema fixture 不漂移）
 node tests/theme-check.mjs              # 配色是否跟随皮肤（21 条）
@@ -90,7 +99,7 @@ node tests/page-check.mjs --holdout     # 单套件 holdout
 
 ## 周普查必跑：密钥泄漏扫描（D8-22-6）
 
-> 说明：`tools/` 与 `D8 星策/` 下的脚本是作者本地工作区的开发工具，**不在本仓库内**；本仓库只含插件本体与测试。测试遇到这些文件不存在时会打印 `SKIP` 并跳过对应断言。
+> 说明：`tools/` 与 `D8 星策/` 下的脚本是作者本地工作区的开发工具，**不在本仓库内**；本仓库只含插件本体、测试，以及根目录的 `migrate.py` + `dbpath.py`（旧库升级用）。测试遇到这些文件不存在时会打印 `SKIP` 并跳过对应断言。
 ```bash
 node tools/secret_scan.mjs                     # 默认扫本插件目录 + 根层账本
 node tools/secret_scan.mjs d8-star-curator .out ledger-3.md --json

@@ -1,7 +1,7 @@
 {
   "$comment": "由 tests/gen-contract.mjs 从 client.js 的 FEATURE_CONTRACT 生成；改功能先改代码表，再跑 node tests/gen-contract.mjs。",
   "name": "dsh-star-curator",
-  "version": "0.4.18",
+  "version": "0.4.19",
   "kitVersion": "dsh-workbench-ui-v1@vendored-2026-12-22",
   "rule": "新增/删除功能必须同步 FEATURE_CONTRACT；升级后先跑 npm test（内含 feature-contract-check）。",
   "features": [

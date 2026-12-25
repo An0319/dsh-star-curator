@@ -49,11 +49,19 @@ if (!holdout) {
   // ── 1. /list 暴露设置（缺行时回落默认值）──
   const a = await list()
   ok(a.settings && a.settings.starThreshold === 5, 'settings.starThreshold default 5')
-  ok(a.settings.undoWindowHours === 24, 'settings.undoWindowHours default 24')
-  ok(a.settings.backupKeep === 3, 'settings.backupKeep default 3')
-  ok(a.settings.auditKeep === 500, 'settings.auditKeep default 500')
-  // D8-21：多了一项文本型（OAuth App Client ID），数值项仍是 4 项
-  ok(Array.isArray(a.settingsSpec) && a.settingsSpec.filter((s) => s.type !== 'text').length === 4, 'settingsSpec 4 numeric items')
+  // D2：三个假旋钮改为只读披露——不再出现在可编辑 settings 里，改以顶层常量 + 披露文案给真实值
+  ok(a.settings.undoWindowHours === undefined && a.settings.backupKeep === undefined && a.settings.auditKeep === undefined, 'fake knobs not in editable settings')
+  ok(a.undoWindowHours === 24 && a.auditKeep === 500 && a.backupKeep === 3, 'read-only policy values 24/500/3 exposed')
+  ok(Array.isArray(a.settingsPolicy) && a.settingsPolicy.length === 3, 'settingsPolicy lists 3 fixed policies')
+  ok(a.settingsPolicy.some((p) => p.key === 'undoWindowHours' && p.value === 24)
+    && a.settingsPolicy.some((p) => p.key === 'auditKeep' && p.value === 500)
+    && a.settingsPolicy.some((p) => p.key === 'backupKeep' && p.value === 3), 'settingsPolicy values 24/500/3')
+  ok(typeof a.settingsDisclosure === 'string' && /24\s*小时/.test(a.settingsDisclosure)
+    && /500\s*条/.test(a.settingsDisclosure) && /3\s*份/.test(a.settingsDisclosure), 'disclosure text carries 24h/500/3')
+  ok(Array.isArray(a.settingsSpec) && a.settingsSpec.length === 2
+    && a.settingsSpec.some((s) => s.key === 'starThreshold' && s.type === 'int')
+    && a.settingsSpec.some((s) => s.key === 'githubOauthClientId' && s.type === 'text'), 'settingsSpec only starThreshold + OAuth Client ID')
+  ok(!a.settingsSpec.some((s) => ['undoWindowHours', 'auditKeep', 'backupKeep'].includes(s.key)), 'fake knobs not in settingsSpec')
   ok(a.settingsSpec.every((s) => s.key && s.label && (s.type === 'text' ? s.maxLen != null : (s.min != null && s.max != null))), 'settingsSpec fields complete')
 
   // ── 2. 健康计数自证（库体积/备份/标签/审计都给得出来）──
@@ -86,11 +94,16 @@ if (!holdout) {
   const bad2 = await post('/dsh-star-curator/settings', { settings: { nope: 1 } })
   ok(bad2.status === 400, 'unknown key rejected 400')
   const bad3 = await post('/dsh-star-curator/settings', { settings: { auditKeep: 1 } })
-  ok(bad3.status === 400, 'auditKeep below min rejected')
+  ok(bad3.status === 400, 'auditKeep rejected (read-only policy)')
+  const bad4 = await post('/dsh-star-curator/settings', { settings: { backupKeep: 5 } })
+  ok(bad4.status === 400, 'backupKeep rejected (read-only policy)')
+  const bad5 = await post('/dsh-star-curator/settings', { settings: { undoWindowHours: 24 } })
+  ok(bad5.status === 400, 'undoWindowHours rejected (read-only policy)')
   const mixed = await post('/dsh-star-curator/settings', { settings: { backupKeep: 5, undoWindowHours: 0 } })
   ok(mixed.status === 400, 'one bad value rejects whole batch')
   const after = await list()
-  ok(after.settings.backupKeep === 3 && after.settings.undoWindowHours === 24, 'partial batch not written (both still default)')
+  ok(after.settings.starThreshold === 9 && after.settings.undoWindowHours === undefined && after.auditKeep === 500 && after.backupKeep === 3, 'rejected batch writes nothing')
+  ok(!one("SELECT value FROM panel_settings WHERE key='backupKeep'") && !one("SELECT value FROM panel_settings WHERE key='auditKeep'") && !one("SELECT value FROM panel_settings WHERE key='undoWindowHours'"), 'no policy rows written to panel_settings')
 
   // ── 6. 阈值真的接到雷达判定上（降到 1 时 delta 2 也算 hot）──
   {
@@ -105,18 +118,22 @@ if (!holdout) {
   const d = await list()
   ok(d.valueSignal && d.valueSignal['501'] && d.valueSignal['501'].hot === true, 'delta 2 hot at threshold 1')
 } else {
-  // holdout：空库默认值 + 改一项 + 范围边界
+  // holdout：空库默认值 + 只读策略拒写 + 可编辑项边界
   const a = await list()
-  ok(a.settings.starThreshold === 5 && a.settings.auditKeep === 500, 'holdout defaults intact')
+  ok(a.settings.starThreshold === 5 && a.auditKeep === 500 && a.backupKeep === 3 && a.undoWindowHours === 24, 'holdout defaults intact')
   ok(a.health && a.health.repos === 0, 'holdout health.repos 0 on empty db')
   const w = await post('/dsh-star-curator/settings', { settings: { auditKeep: 50 } })
-  ok(w.status === 200 && w.json.settings.auditKeep === 50, 'holdout set auditKeep 50 (min)')
-  const e = await post('/dsh-star-curator/settings', { settings: { auditKeep: 49 } })
-  ok(e.status === 400, 'holdout below min rejected')
+  ok(w.status === 400, 'holdout auditKeep is read-only (rejected)')
   const f = await post('/dsh-star-curator/settings', { settings: { undoWindowHours: 168 } })
-  ok(f.status === 200 && f.json.settings.undoWindowHours === 168, 'holdout set undoWindowHours 168 (max)')
-  const g = await post('/dsh-star-curator/settings', { settings: { undoWindowHours: 1.5 } })
+  ok(f.status === 400, 'holdout undoWindowHours is read-only (rejected)')
+  const g = await post('/dsh-star-curator/settings', { settings: { starThreshold: 1.5 } })
   ok(g.status === 400, 'holdout non-integer rejected')
+  const t = await post('/dsh-star-curator/settings', { settings: { githubOauthClientId: 'Iv1.abc123' } })
+  ok(t.status === 200 && t.json.settings.githubOauthClientId === 'Iv1.abc123', 'holdout text setting writable')
+  const tl = await post('/dsh-star-curator/settings', { settings: { githubOauthClientId: 'x'.repeat(81) } })
+  ok(tl.status === 400, 'holdout text over maxLen rejected')
+  const ts = await post('/dsh-star-curator/settings', { settings: { githubOauthClientId: 'has space' } })
+  ok(ts.status === 400, 'holdout text with whitespace rejected')
 }
 
 try { disp && disp() } catch (_) {}
