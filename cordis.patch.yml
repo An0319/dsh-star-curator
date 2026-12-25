@@ -1,0 +1,8 @@
+# dsh-star-curator bundle patch：把「星策」面板挂进 profile 组合。
+# 只 insert 本行，不改任何既有条目；卸载 = 删除本条 + 移除 node_modules/<pkg>。
+# dbPath 相对工作区根解析；缺省＝<工作区>/D8 星策/star_ledger.db（只读打开）。
+- insert:
+    - id: dsh-star-curator
+      name: dsh-star-curator
+      config:
+        dbPath: "${DSH_HOME}/d8-star/star_ledger.db"

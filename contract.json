@@ -1,0 +1,124 @@
+{
+  "$comment": "由 tests/gen-contract.mjs 从 client.js 的 FEATURE_CONTRACT 生成；改功能先改代码表，再跑 node tests/gen-contract.mjs。",
+  "name": "dsh-star-curator",
+  "version": "0.4.18",
+  "kitVersion": "dsh-workbench-ui-v1@vendored-2026-12-22",
+  "rule": "新增/删除功能必须同步 FEATURE_CONTRACT；升级后先跑 npm test（内含 feature-contract-check）。",
+  "features": [
+    {
+      "id": "stars.list",
+      "front": "StarsPage",
+      "back": "/dsh-star-curator/list",
+      "test": "list-ext-check"
+    },
+    {
+      "id": "stars.search",
+      "front": "score",
+      "back": null,
+      "test": "page-check"
+    },
+    {
+      "id": "stars.export",
+      "front": "toCsv",
+      "back": null,
+      "test": "page-check"
+    },
+    {
+      "id": "stars.tags",
+      "front": "TagEditor",
+      "back": "/dsh-star-curator/tags/add",
+      "test": "d8-15-tags-check"
+    },
+    {
+      "id": "stars.status",
+      "front": "SegRow",
+      "back": "/dsh-star-curator/status",
+      "test": "d8-14-write-check"
+    },
+    {
+      "id": "stars.value",
+      "front": "onValue",
+      "kind": "prop",
+      "back": "/dsh-star-curator/value",
+      "test": "d8-14-write-check"
+    },
+    {
+      "id": "stars.batch",
+      "front": "onBatch",
+      "kind": "prop",
+      "back": "/dsh-star-curator/batch",
+      "test": "d8-14-write-check"
+    },
+    {
+      "id": "stars.undo",
+      "front": "undoable",
+      "kind": "prop",
+      "back": "/dsh-star-curator/undo",
+      "test": "d8-14-write-check"
+    },
+    {
+      "id": "stars.radar",
+      "front": "valueSignal",
+      "kind": "prop",
+      "back": null,
+      "test": "radar-check"
+    },
+    {
+      "id": "stars.health",
+      "front": "ConfigPage",
+      "back": null,
+      "test": "page-check"
+    },
+    {
+      "id": "owned.list",
+      "front": "OwnedPage",
+      "back": null,
+      "test": "page-check"
+    },
+    {
+      "id": "suggest.actions",
+      "front": "SuggestPage",
+      "back": "/dsh-star-curator/action",
+      "test": "suggest-check"
+    },
+    {
+      "id": "stars.pending",
+      "front": "PendingCard",
+      "back": "/dsh-star-curator/list",
+      "test": "d8-19-pending-check"
+    },
+    {
+      "id": "stars.refresh",
+      "front": "onRefresh",
+      "kind": "prop",
+      "back": "/dsh-star-curator/refresh",
+      "test": "d8-20-refresh-check"
+    },
+    {
+      "id": "stars.intent",
+      "front": "onIntent",
+      "kind": "prop",
+      "back": "/dsh-star-curator/intent",
+      "test": "d8-20-intent-check"
+    },
+    {
+      "id": "auth.device",
+      "front": "onAuthDeviceStart",
+      "kind": "prop",
+      "back": "/dsh-star-curator/auth/device/start",
+      "test": "d8-21-device-check"
+    },
+    {
+      "id": "stars.sync",
+      "front": "onRefresh",
+      "kind": "prop",
+      "back": "/dsh-star-curator/refresh",
+      "test": "d8-22-sync-check"
+    }
+  ],
+  "removed": [
+    "translate（简介翻译，2026-12-23 维护者判不可用）",
+    "gs-dense 行距密度（2026-12-23 判意义不大）",
+    "pickNote 说明/备注合并回退（2026-12-23 判必须分离）"
+  ]
+}

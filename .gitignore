@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# local databases & caches (never publish)
+*.db
+*.db-wal
+*.db-shm
+_cache/
+__pycache__/
+.pytest_cache/
+.out/
+
+# secrets (never publish)
+secret.vault
+.env
+.env.*
+
+# logs & editor
+*.log
+.DS_Store
+Thumbs.db

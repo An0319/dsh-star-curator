@@ -1,0 +1,50 @@
+{
+  "name": "dsh-star-curator",
+  "version": "0.4.18",
+  "description": "D8 星策：GitHub 星标收藏治理面板（分类 + 多标签 · 详情主从 · 价值级/评定就地改 · 批量与撤销 · 价值雷达 · 相对时间 · 数据与健康）。只读写本地库，零 GitHub 写。DeepSeek Harness 插件。",
+  "type": "module",
+  "main": "./lib/index.mjs",
+  "exports": {
+    ".": "./lib/index.mjs",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "icon.svg",
+    "contract.json",
+    "tests"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "github",
+    "stars",
+    "星策"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node tests/run-all.mjs",
+    "test:contract": "node tests/feature-contract-check.mjs",
+    "gen:contract": "node tests/gen-contract.mjs"
+  }
+}

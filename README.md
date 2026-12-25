@@ -1,0 +1,101 @@
+# dsh-star-curator（D8 星策 · 整页工作台）
+
+GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全局 `${DSH_HOME}/d8-star/star_ledger.db`（SQLite；换工作区读同一份），缺失回退工作区 `D8 星策/star_ledger.db`。
+
+## 安装（第一次用先看这里）
+
+- **要求**：DeepSeek Harness（DSH）桌面端；Node `^22.19.0 || >=24.0.0`。
+- **安装**：把本仓库放到 DSH 插件目录 `~/.dsh/plugins/dsh-star-curator`（Windows：`%USERPROFILE%\.dsh\plugins\dsh-star-curator`），重启 DSH；左侧主导航出现「星策」即装好。
+- **它能做什么**：给你自己的 GitHub 星标和自有仓库做分类、多标签、价值级、备注、批量与撤销、价值雷达、数据体检。
+- **它不做什么**：**只读写本地库，零 GitHub 写**——不会替你取消星标，不会改任何远端仓库。
+- **数据**：全部在本地 SQLite（`star_ledger.db`），不上传任何服务器。
+- **升级 / 改代码**：`npm test` 跑全套测试（见下文「测试」）；缺功能、缺路由、缺测试任一环都会 FAIL。
+- **问题与漏洞**：见 `SECURITY.md`（漏洞私下报）与仓库 Issues。
+
+> 以下为开发与维护说明（给要改代码的人）。
+
+> **接手/升级前必读**：本插件自带 `contract.json`（功能契约，机器可读）与 `tests/`（契约测试全套）。
+> 改任何界面或后端前，先跑 `npm test`；改完再跑一次。缺功能、缺路由、缺测试任一环都会 FAIL。
+> 安装在 `~/.dsh/plugins/` 下（旁边没有工作区）也能直接跑：`tests/paths.mjs` 优先用工作区正本 `D8 星策/schema.sql`，否则用包内 `tests/fixtures/schema.sql`；改过 schema 记得 `node tests/sync-schema.mjs`。
+> 已裁决移除的功能（`contract.json` 的 `removed` 字段）不得在升级中"顺手"合并回来。
+
+## 入口
+- 左侧主导航「星策」（`sidebar.panellist`，order `58`，紧跟「演示文稿」）→ 打开整页工作台。
+- 整页走 `main` 槽（keyed，key=`dsh-star-curator.workbench`，与 panellist id 一致，slot 测试强制断言）。
+- 设置页「星策」节（`settings.section`）作为降级入口保留。
+
+## 四页
+**我的仓库 / Stars 收藏 / 待处理 / 数据与健康**。
+
+- **我的仓库**：主从。列表给 ★/语言/最近推送（相对）/已归档；详情给 星标·Fork、未结 Issue、语言、最近推送（相对+绝对）、
+  活跃/归档、开源协议、主页、Topics、简介、抓取时间、Repo ID，动作「在 GitHub 打开」「复制信息」。
+  字段来源 `refresh_owned_repos.py`（GitHub repos API 匿名只读 GET，零写）。
+- **数据与健康**（v0.4.10 起，原「配置与管理」）：体检表（schema/星标数/自有仓数/标签/审计行数+上限+撤销窗口/库体积/备份份数/上次同步）
+  ＋ 四个可调项写 `panel_settings`（涨星阈值/撤销窗口/备份保留/审计保留），保存即生效。破坏性动作（清库、删备份）**不出按钮**。
+
+## 版本与 schema
+- 插件版本 `0.4.18`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v9**
+  （`owned_facts` 增 `forks_count/open_issues_count/license_spdx/homepage`；新增 `panel_settings(key,value,updated_at)`）。
+- 旧库升级：`python "D8 星策/migrate.py" status` → `up`（先 `backup_db.py`，迁移工具自己也会备份）。
+
+## 界面铁律
+- 列表按分类分组、组头吸顶并带「· N」计数；
+- 详情主从（左列表右详情），窄窗（≤760px）自动退化为「返回列表」；
+- **零解释性文字**：界面上只显示数据标签与值，释义一律放 `title`（悬停可见）；
+- 统计克制：`已确认 / 待确认 / 已打标签 / 升温` 四个计数，行内 `↑N` 表示「比上次快照多 N 星」。
+- **配色跟随皮肤，不自造色板**（对照「记忆系统」dsh-mnemon 的做法）：页面底 `--dsw-alias-bg-base`、抬升面/输入/按钮 `--dsw-alias-bg-module-platform`、悬浮层 `--dsw-alias-bg-layer-1`、边框 `border-l2`、文字 `label-primary/-secondary/-tertiary`、强调 `state-business-primary`。**禁止**写死十六进制色板或 `@media (prefers-color-scheme)`，也不再使用 `--dsw-alias-text-primary`/`bg-subtle`/`border-subtle` 这类不存在的名字（旧代码靠回退色硬撑，所以不跟皮肤）。`tests/theme-check.mjs` 守这条。
+
+## 功能契约（升级兼容的钩子）
+`client.js` 顶层 `FEATURE_CONTRACT` 是唯一 owner，`contract.json` 由它生成：
+
+```bash
+node tests/gen-contract.mjs          # 改功能表后重新生成 contract.json
+node tests/feature-contract-check.mjs # 校验：前端符号在、后端路由两端在、测试文件在、json 未过期
+npm test                             # 全套 15 套件 dev + holdout（第一项就是契约核对）
+```
+
+新增功能：先在 `FEATURE_CONTRACT` 登记（id / front / back / test），再写实现与测试。
+删除功能：从表里删行，并把原因写进 `contract.json` 的 `removed`（`gen-contract.mjs` 生成时保留该字段）。
+
+## HTTP API（同源 webServer，零 GitHub 写）
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/dsh-star-curator/list` | 全量视图（groups/owned/suggestions/sync/tags/tagIndex/valueSignal/undoable/schema） |
+| POST | `/dsh-star-curator/note` | 写备注（`user_note`，**不碰** 网站简介 `description`） |
+| POST | `/dsh-star-curator/category` | 改分类 |
+| POST | `/dsh-star-curator/status` | 改评定状态（pending/confirmed） |
+| POST | `/dsh-star-curator/value` | 改价值级（high/mid/low/undecided） |
+| POST | `/dsh-star-curator/batch` | 批量改（需 `confirm:true`，先全量校验再单事务写） |
+| POST | `/dsh-star-curator/undo` | 撤销上一次改动（24h 窗口，审计可查） |
+| POST | `/dsh-star-curator/tags/add` `/remove` `/rename` `/merge` | 多标签维护（单仓 ≤8） |
+| POST | `/dsh-star-curator/suggest` `/withdraw` `/action` | 取消建议四态流转 |
+
+写操作在同一 SQLite 事务内双写业务表＋`panel_edit_audit`；审计只留最近 500 条。
+**对 GitHub 的真实写（取消星标）不在本插件内**，只由 `D8 星策/execute_unstar.py` 显式执行（需 token、可审计）。
+
+## 测试
+```bash
+npm test                        # 全套（15 套件 26 项，dev + holdout）
+node tests/run-all.mjs          # 同上（npm test 的实体）
+node tests/feature-contract-check.mjs   # 只核对功能契约（47 条，含 schema fixture 不漂移）
+node tests/theme-check.mjs              # 配色是否跟随皮肤（21 条）
+node tests/contrast-check.mjs           # 双主题 WCAG 实数（16 条）
+node tests/layout-check.mjs             # 1000/760 断点与描边契约（15 条）
+node tests/page-check.mjs --holdout     # 单套件 holdout
+```
+
+## 纯函数模型（lib/model.mjs）
+`groupStars`、`viewModel`、`countHeader`、`normalizeStatus`、`sourceDescription`、`ownNote`、`suggestUnstarList`。
+说明（`description`，网站源）与备注（`user_note`，自写）是**两条独立字段，互不回退**。
+
+## 周普查必跑：密钥泄漏扫描（D8-22-6）
+
+> 说明：`tools/` 与 `D8 星策/` 下的脚本是作者本地工作区的开发工具，**不在本仓库内**；本仓库只含插件本体与测试。测试遇到这些文件不存在时会打印 `SKIP` 并跳过对应断言。
+```bash
+node tools/secret_scan.mjs                     # 默认扫本插件目录 + 根层账本
+node tools/secret_scan.mjs d8-star-curator .out ledger-3.md --json
+```
+八类规则（`ghp_/gho_/ghu_/ghs_/ghr_`、`github_pat_`、AWS、OpenAI、私钥、JWT），跳过二进制与 `*.db`；
+**命中即退出码 1**（普查脚本据此报警）。界面占位串 `{{secret:…}}`／`{{secret}}` 不计命中；
+测试假令牌走两种豁免——逐字登记 `tools/secret_scan_allow.json`，或行内注释 `secret-scan:allow`（必须写理由）。
+当前基线：本仓 80 个文件＝干净。
