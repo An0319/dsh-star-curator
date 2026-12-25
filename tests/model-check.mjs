@@ -5,7 +5,8 @@
  * 退出码：0 全绿 / 1 有失败。
  */
 import { viewModel, groupStars, countHeader, normalizeStatus, ALLOWED_CARD_KEYS, GROUP_ORDER, sourceDescription, ownNote, toCard, suggestUnstarList } from '../lib/model.mjs'
-import { readPanelData } from '../lib/index.mjs'
+import { readPanelData, resolveDbPath } from '../lib/index.mjs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 const HOLDOUT = process.argv.includes('--holdout')
@@ -125,6 +126,8 @@ ok('value_level 空字符串也归一', toCard({ repo_id: 4, full_name: 'e/f', v
 
 // 真实库集成：读 star_ledger.db（若存在）
 try {
+  // M7 起 readPanelData 缺库会自动建空库；本套件只读真库，缺库时跳过而不是造一个空库来断言 fresh
+  if (!existsSync(resolveDbPath())) throw new Error('no live db')
   const live = readPanelData()
   // 真库基线（2026-12-25 改）：面板「总数」= 还在星标集合里的行（starred=1），不是历史行数。
   // 129 是历史总行数（取消的 10 条只打 starred=0、行留着）；拿它当面板总数会让「对账后少了几条」变成假红。
