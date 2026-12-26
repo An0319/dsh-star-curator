@@ -110,5 +110,13 @@ const eq = (a, b, m) => ok(a === b, m + '（期望 ' + JSON.stringify(b) + ' 实
   ok(!existsSync(join(ROOT, 'tools')) || existsSync(join(ROOT, 'tools', 'render_preview_png.py')), 'C4-2 生成脚本保留')
 }
 
+// ── T01 标签全量可搜 + 多选 AND（原 M10，专家建议落地）──
+{
+  ok(!/tagIndex\s*\)\s*\|\|\s*\[\]\)\s*\.slice\(0,\s*12\)/.test(SRC) && !/tagIndex \|\| \[\]\)\.slice\(0, 12\)/.test(SRC), 'T01-1 不再只露前 12 个标签')
+  ok(SRC.includes('tagSel.every(') && SRC.includes('tagSel.length > 1'), 'T01-2 多选标签同时满足（AND）')
+  ok(SRC.includes("'aria-label': '搜标签'") && SRC.includes('搜标签…（共 '), 'T01-3 标签栏有全量搜索框')
+  ok(SRC.includes('同时满足 ') && SRC.includes('gs-tagsearch'), 'T01-4 多选提示与搜索框样式在')
+}
+
 console.log((fail ? 'FAIL' : 'PASS') + ' d8-32-verdict-check ' + pass + '/' + (pass + fail))
 process.exit(fail ? 1 : 0)

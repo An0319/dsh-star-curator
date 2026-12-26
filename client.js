@@ -125,6 +125,8 @@ window.__ModuleLoader__.load({
     .dshw .gs-taginput:focus-visible{outline:2px solid var(--w-accent)}
     .dshw .gs-tagbar{position:sticky;top:0;z-index:1;background:var(--w-bg);padding:6px 0 10px;border-bottom:1px solid var(--w-border);gap:6px}
     .dshw .gs-tagfilter.gs-tagon{background:var(--w-selected);border-color:var(--w-accent);color:var(--w-accent);font-weight:600}
+    .dshw .gs-tagsearch{font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--w-border);background:var(--w-bg);color:var(--w-text);width:170px;flex:0 0 auto}
+    .dshw .gs-tagbar{flex-wrap:wrap;max-height:120px;overflow:auto}
     .dshw .gs-tagn{font-size:11px;color:var(--w-muted);font-variant-numeric:tabular-nums}
 .gs-catlabel{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .gs-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 12px}
@@ -1060,7 +1062,8 @@ function createWorkbenchUI(React) {
       const ps = React.useState([]), picked = ps[0], setPicked = ps[1]
       const os = React.useState('set_category'), bop = os[0], setBop = os[1]
       const bvs = React.useState('工具'), bval = bvs[0], setBval = bvs[1]
-      const tgs = React.useState(''), tagSel = tgs[0], setTagSel = tgs[1]
+      const tgs = React.useState([]), tagSel = tgs[0], setTagSel = tgs[1]
+      const tqs = React.useState(''), tagQ = tqs[0], setTagQ = tqs[1]
       const listRef = React.useRef([]), allRef = React.useRef([])
       React.useEffect(function () {
         if (typeof window === 'undefined' || !window.addEventListener) return undefined
@@ -1122,7 +1125,8 @@ function createWorkbenchUI(React) {
         })
       })
       let shown = filterAndSort(all, { query: q, category: cat, sort: sortBy })
-      if (tagSel) shown = shown.filter(function (c) { return (c.tags || []).indexOf(tagSel) >= 0 })
+      // v0.4.21 T01（原 M10）：多选标签同时满足（AND）——选中的每个标签都要有
+      if (tagSel.length) shown = shown.filter(function (c) { return tagSel.every(function (t) { return (c.tags || []).indexOf(t) >= 0 }) })
       if (settleOnly) shown = shown.filter(function (c) { return settleSet[c.repo_id] === true })
       if (onlyPending) shown = shown.filter(function (c) { return pendMap[c.repo_id] === true })
       if (reviewPendingOnly) shown = shown.filter(function (c) { return statusKey(c.status) === 'pending' })
@@ -1131,7 +1135,7 @@ function createWorkbenchUI(React) {
       allRef.current = all
       // 筛选态判定必须含 settleOnly / onlyPending：否则点「该看一眼 N 个」只改按钮样式，
       // 列表仍走 else 分支按 groups 全量渲染（真机 2026-12-26 实证：点了没反应）。
-      const active = !!(String(q).trim() || cat || sortBy !== 'cat' || tagSel || settleOnly || onlyPending || reviewPendingOnly)
+      const active = !!(String(q).trim() || cat || sortBy !== 'cat' || tagSel.length || settleOnly || onlyPending || reviewPendingOnly)
       const detailItem = selId == null ? null : all.filter(function (c) { return c.repo_id === selId })[0]
       const detailGp = (detailItem && vm && vm.starGrowth && vm.starGrowth.perRepo && vm.starGrowth.perRepo[detailItem.repo_id]) || null
       function togglePick(id) {
@@ -1236,21 +1240,34 @@ function createWorkbenchUI(React) {
         }, '待确认 ', h('b', null, String(stat.pending))),
         h('span', { title: '至少带一个标签的仓库数' }, '已打标签 ', h('b', null, String(stat.tagged)), ' / ' + all.length),
         h('span', { title: '「升温」= 在涨的仓里按涨幅排名取前 ' + ((vm && vm.settings && vm.settings.hotPct) || 10) + '%（至少 1 个、最多 20 个；行内 ↑N 是实际新增星数；周/月/季看页顶涨幅榜）' }, '升温 ', h('b', null, String(stat.hot))))
-      const tagChips = ((vm && vm.tagIndex) || []).slice(0, 12)
-      const tagBar = tagChips.length
+      // v0.4.21 T01（原 M10）：标签全量可搜（不再只露前 12 个）+ 多选同时满足（AND）
+      const allTags = (vm && vm.tagIndex) || []
+      const tagQn = String(tagQ || '').trim().toLowerCase()
+      const tagChips = tagQn ? allTags.filter(function (t) { return String(t.tag).toLowerCase().indexOf(tagQn) >= 0 }) : allTags
+      const tagBar = allTags.length
         ? h('div', { className: 'w-toolbar gs-tagbar' },
             h('span', { className: 'w-muted' }, '标签'),
+            h('input', {
+              className: 'gs-tagsearch', type: 'search', value: tagQ,
+              placeholder: '搜标签…（共 ' + allTags.length + ' 个）', 'aria-label': '搜标签',
+              onChange: function (e) { setTagQ(e.target.value) },
+            }),
             h('button', {
-              type: 'button', className: 'gs-tagchip gs-tagfilter' + (tagSel ? '' : ' gs-tagon'),
-              onClick: function () { setTagSel('') },
+              type: 'button', className: 'gs-tagchip gs-tagfilter' + (tagSel.length ? '' : ' gs-tagon'),
+              onClick: function () { setTagSel([]) },
             }, '全部'),
-            tagChips.map(function (t) {
-              return h('button', {
-                key: t.tag, type: 'button',
-                className: 'gs-tagchip gs-tagfilter' + (tagSel === t.tag ? ' gs-tagon' : ''),
-                onClick: function () { setTagSel(tagSel === t.tag ? '' : t.tag) },
-              }, t.tag, h('span', { className: 'gs-tagn' }, String(t.count)))
-            }))
+            tagSel.length > 1 ? h('span', { className: 'w-muted' }, '同时满足 ' + tagSel.length + ' 个（AND）') : null,
+            tagChips.length
+              ? tagChips.map(function (t) {
+                  const on = tagSel.indexOf(t.tag) >= 0
+                  return h('button', {
+                    key: t.tag, type: 'button',
+                    className: 'gs-tagchip gs-tagfilter' + (on ? ' gs-tagon' : ''),
+                    'aria-pressed': on,
+                    onClick: function () { setTagSel(on ? tagSel.filter(function (x) { return x !== t.tag }) : tagSel.concat([t.tag])) },
+                  }, t.tag, h('span', { className: 'gs-tagn' }, String(t.count)))
+                })
+              : h('span', { className: 'w-muted' }, '没有匹配的标签'))
         : null
       const batchBar = mode
         ? h('div', { className: 'w-toolbar gs-batchbar' },
