@@ -1235,7 +1235,7 @@ function createWorkbenchUI(React) {
           onClick: function () { setReviewPendingOnly(!reviewPendingOnly) },
         }, '待确认 ', h('b', null, String(stat.pending))),
         h('span', { title: '至少带一个标签的仓库数' }, '已打标签 ', h('b', null, String(stat.tagged)), ' / ' + all.length),
-        h('span', { title: '比上次快照涨得最多的前 ' + ((vm && vm.settings && vm.settings.hotTopN) || 10) + ' 个（行内 ↑N 是实际新增星数；周/月/季看页顶涨幅榜）' }, '升温 ', h('b', null, String(stat.hot))))
+        h('span', { title: '「升温」= 在涨的仓里按涨幅排名取前 ' + ((vm && vm.settings && vm.settings.hotPct) || 10) + '%（至少 1 个、最多 20 个；行内 ↑N 是实际新增星数；周/月/季看页顶涨幅榜）' }, '升温 ', h('b', null, String(stat.hot))))
       const tagChips = ((vm && vm.tagIndex) || []).slice(0, 12)
       const tagBar = tagChips.length
         ? h('div', { className: 'w-toolbar gs-tagbar' },
@@ -1360,7 +1360,7 @@ function createWorkbenchUI(React) {
 
     // D8-18-10（诉求 5）／D2：本页回答「数据对不对、参数在哪调」。
     // 上半是健康计数（schema/仓数/标签/审计/体积/备份/同步）；下半是两项真正可调且会生效的设置
-    // （「升温」取涨幅前 N 名、OAuth App Client ID），写入 POST /settings → panel_settings 表。
+    // （「升温」取涨幅前百分之几、OAuth App Client ID），写入 POST /settings → panel_settings 表。
     // 撤销窗口／审计保留／备份保留是代码里的固定策略，只以「固定策略（只读）」文字披露，不给编辑框。
     // 破坏性动作（清库/删备份）只说明，不给按钮。
     function ConfigPage(props) {
@@ -1593,7 +1593,7 @@ function createWorkbenchUI(React) {
           setSaving(false)
         }
       }
-      // v0.4.21 红队修正：取消编辑 Client ID 只还原这一项，不连带丢掉其它还没保存的改动（如「升温」取前 N 名）
+      // v0.4.21 红队修正：取消编辑 Client ID 只还原这一项，不连带丢掉其它还没保存的改动（如「升温」前百分之几）
       function cancelCidEdit(key) {
         setCidEdit(false)
         setMsg('')

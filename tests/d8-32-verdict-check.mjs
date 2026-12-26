@@ -1,5 +1,5 @@
 /**
- * v0.4.21 维护者判决落地核对（B1 审计不删 / B2 该看一眼冷却 / B3 升温改前 N 名 / B6 陈旧文案 / C1 C4）。
+ * v0.4.21 维护者判决落地核对（B1 审计不删 / B2 该看一眼冷却 / B3 升温自适应分位 / B6 陈旧文案 / C1 C4）。
  * 临时库，不碰真库。
  */
 import { EventEmitter } from 'node:events'
@@ -68,26 +68,30 @@ const eq = (a, b, m) => ok(a === b, m + '（期望 ' + JSON.stringify(b) + ' 实
   ok(!ids.includes(2), 'B2-2 刚确认过（10 天前）→ 冷却期不打扰')
 }
 
-// ── B3 「升温」= 涨幅前 N 名 ──
+// ── B3 「升温」= 自适应分位（在涨的仓里取前 pct%，至少 1 个、最多 20 个）──
 {
-  const spec = SET.SETTINGS_SPEC.hotTopN
-  ok(!!spec && spec.type === 'int' && spec.def === 10 && spec.min === 1 && spec.max === 50, 'B3-1 hotTopN 设置存在（1–50，默认 10）')
-  ok(!('starThreshold' in SET.SETTINGS_SPEC), 'B3-2 旧 starThreshold 已撤')
-  ok(/取涨幅前 N 名/.test(spec.label), 'B3-3 标签写明「取涨幅前 N 名」')
-  ok(RADAR.DEFAULT_HOT_TOP_N === 10, 'B3-4 雷达默认 topN=10')
-  // 12 个在涨的仓：只有前 3 个 hot（不再是 ≥5 星全亮）
+  const spec = SET.SETTINGS_SPEC.hotPct
+  ok(!!spec && spec.type === 'int' && spec.def === 10 && spec.min === 1 && spec.max === 50, 'B3-1 hotPct 设置存在（1–50，默认 10）')
+  ok(!('starThreshold' in SET.SETTINGS_SPEC) && !('hotTopN' in SET.SETTINGS_SPEC), 'B3-2 旧 starThreshold / hotTopN 已撤')
+  ok(/百分之几/.test(spec.label) && /在涨的仓里/.test(spec.label), 'B3-3 标签写明「在涨的仓里取前百分之几」')
+  ok(RADAR.DEFAULT_HOT_PCT === 10 && RADAR.HOT_MIN === 1 && RADAR.HOT_MAX === 20, 'B3-4 雷达默认 pct=10 / 至少 1 / 最多 20')
+  // 12 个在涨的仓：默认 10% → ceil(1.2)=2 → 只有涨最多的 2 个 hot（不再 ≥5 星全亮，也不是写死前 10 名全亮）
   const rows = []
   for (let i = 1; i <= 12; i++) {
     rows.push({ repo_id: i, taken_at: '2026-12-01T00:00:00Z', stars: 100, language: 'Go' })
     rows.push({ repo_id: i, taken_at: '2026-12-20T00:00:00Z', stars: 100 + i * 3, language: 'Go' })
   }
-  const sig = RADAR.computeSignal(rows, { topN: 3 })
+  const sig = RADAR.computeSignal(rows)
   const hots = Object.values(sig).filter((v) => v.hot).map((v) => v.repo_id).sort((a, b) => a - b)
-  eq(JSON.stringify(hots), JSON.stringify([10, 11, 12]), 'B3-5 12 个都在涨时只有前 3 名算升温')
-  eq(Object.keys(sig).length, 12, 'B3-6 其余 9 个仍有增量信号（行内 ↑N 照常显示）')
-  ok(/比上次快照涨得最多的前 /.test(SRC) && /hotTopN/.test(SRC), 'B3-7 统计条提示写明「涨得最多的前 N 个」')
+  eq(JSON.stringify(hots), JSON.stringify([11, 12]), 'B3-5 12 个都在涨时只有涨最多的 2 个（10%）算升温')
+  eq(Object.keys(sig).length, 12, 'B3-6 其余 10 个仍有增量信号（行内 ↑N 照常显示）')
+  // 体量无关：同样 10% 分位——3 个在涨只亮 1 个；100 个在涨亮 10 个；300 个在涨封顶 20 个
+  const mk = (n) => { const a = []; for (let i = 1; i <= n; i++) { a.push({ repo_id: i, taken_at: '2026-12-01T00:00:00Z', stars: 10 }); a.push({ repo_id: i, taken_at: '2026-12-20T00:00:00Z', stars: 10 + i }) } return a }
+  const cnt = (n) => Object.values(RADAR.computeSignal(mk(n))).filter((v) => v.hot).length
+  ok(cnt(3) === 1 && cnt(100) === 10 && cnt(300) === 20, 'B3-6b 自适应分位与体量无关：3→1 / 100→10 / 300→20（封顶）实际 ' + [cnt(3), cnt(100), cnt(300)].join('/'))
+  ok(/在涨的仓里按涨幅排名取前 /.test(SRC) && /hotPct/.test(SRC), 'B3-7 统计条提示写明「在涨的仓里按涨幅排名取前 P%」')
   ok(/升温榜 /.test(SRC), 'B3-8 页头副标题改叫「升温榜 N 个」（不再是 N 个在涨星）')
-  ok(!/starThreshold/.test(SRC) && !/涨星阈值/.test(SRC), 'B3-9 界面不再出现旧「涨星阈值」')
+  ok(!/starThreshold/.test(SRC) && !/涨星阈值/.test(SRC) && !/hotTopN/.test(SRC), 'B3-9 界面不再出现旧「涨星阈值」/「前 N 名」')
 }
 
 // ── B6 陈旧文案（refresh_owned_repos.py → 抓取自有仓按钮）──
