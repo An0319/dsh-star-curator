@@ -386,6 +386,14 @@ function createWorkbenchUI(React) {
       var m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/.exec(s)
       return m ? (m[1] + ' ' + m[2]) : (s || '—')
     }
+    // 红队 R8：仓库主页字段来自 GitHub 数据，可能是 javascript:/data: 等协议；
+    // 只放行 http(s)，其它协议不渲染成可点链接（显示纯文本）。
+    function safeHref(u) {
+      var s = String(u == null ? '' : u).trim()
+      if (!s) return null
+      return /^https?:\/\//i.test(s) ? s : null
+    }
+
     function syncTextOf(sync) {
       var t = sync && sync.last_ok_at ? utcStamp(sync.last_ok_at) : '—'
       return '本地状态 · 上次完整拉取：' + t + ' UTC（不等于 GitHub 当前）'
@@ -751,7 +759,7 @@ function createWorkbenchUI(React) {
               h('dt', null, '最近推送'), h('dd', null, sel.pushed_at ? relTime(sel.pushed_at) + '（' + absDate(sel.pushed_at) + '）' : '—'),
               h('dt', null, '状态'), h('dd', null, sel.archived ? '已归档（只读）' : '活跃'),
               h('dt', null, '开源协议'), h('dd', null, !sel.license_spdx ? '未声明' : (String(sel.license_spdx) === 'NOASSERTION' ? '非标准协议（GitHub 未识别）' : sel.license_spdx)),
-              h('dt', null, '主页'), h('dd', null, sel.homepage ? h('a', { href: sel.homepage, target: '_blank', rel: 'noopener noreferrer' }, sel.homepage) : '—'),
+              h('dt', null, '主页'), h('dd', null, sel.homepage ? (safeHref(sel.homepage) ? h('a', { href: safeHref(sel.homepage), target: '_blank', rel: 'noopener noreferrer' }, sel.homepage) : sel.homepage) : '—'),
               h('dt', null, 'Topics'), h('dd', null, Array.isArray(sel.topics) && sel.topics.length ? sel.topics.join(' / ') : '—'),
               h('dt', null, '数据抓取'), h('dd', null, sel.fetched_at ? relTime(sel.fetched_at) + '（' + absDate(sel.fetched_at) + '）' : '未抓取过（跑 refresh_owned_repos.py）'),
               h('dt', null, 'Repo ID'), h('dd', null, String(sel.repo_id))),
@@ -1917,7 +1925,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
     })
     return module.exports
   },
