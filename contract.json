@@ -132,6 +132,12 @@
       "front": "ImportDialog",
       "back": "/dsh-star-curator/import/preview",
       "test": "d8-31-import-check"
+    },
+    {
+      "id": "stars.aiTags",
+      "front": "AiTagDialog",
+      "back": null,
+      "test": "d8-33-ai-tag-check"
     }
   ],
   "removed": [

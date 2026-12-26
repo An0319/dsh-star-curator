@@ -13,7 +13,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
   > 注意：DSH 的 hub 更新会先摘掉 `dsh.profile.bundles` 里的注册行、失败不补回。星策不走 hub 自动更新；手动更新代码后请确认注册行仍在。
 - **数据在哪**：唯一状态根 `${DSH_HOME}/d8-star/`（默认 `~/.dsh/d8-star/`）——本地库 `star_ledger.db`、备份 `star_ledger.db.bak-*`（只留最近 3 份）、保险箱 `secret.vault` 都落在这里。首次启动缺库时按包内 schema 自动建空库，不会 500 卡死。
 - **旧库升级**：`python migrate.py status` → `python migrate.py up`（公开包根目录已附 `migrate.py` 与 `dbpath.py`；升级前自动备份，同样只留最近 3 份）。备份/恢复：`python backup_db.py --restore <bak>`（恢复前校验备份的 `schema_version` 与 `repo_facts.starred` 列，不合格拒恢复；该脚本在作者本地 `D8 星策/` 目录）。
-- **它能做什么**：给你自己的 GitHub 星标和自有仓库做分类、多标签、价值级、备注、批量与撤销、价值雷达、数据体检。
+- **它能做什么**：给你自己的 GitHub 星标和自有仓库做分类、多标签、价值级、备注、批量与撤销、价值雷达、数据体检；CSV 导出/导入；「AI 标签」按钮生成提示词跳 DSH 聊天（不自动发送，AI 输出 CSV 后走导入回填）。
 - **它不做什么**：**只读写本地库，零 GitHub 写**——不会替你取消星标，不会改任何远端仓库。
 - **数据**：全部在本地 SQLite（`star_ledger.db`），不上传任何服务器。
 - **升级 / 改代码**：`npm test` 跑全套测试（见下文「测试」）；缺功能、缺路由、缺测试任一环都会 FAIL。
@@ -60,7 +60,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 ```bash
 node tests/gen-contract.mjs          # 改功能表后重新生成 contract.json
 node tests/feature-contract-check.mjs # 校验：前端符号在、后端路由两端在、测试文件在、json 未过期
-npm test                             # 全套 47 套件 / 66 项（dev + holdout，第一项就是契约核对）
+npm test                             # 全套 48 套件 / 67 项（dev + holdout，第一项就是契约核对）
 ```
 
 新增功能：先在 `FEATURE_CONTRACT` 登记（id / front / back / test），再写实现与测试。
@@ -83,13 +83,15 @@ npm test                             # 全套 47 套件 / 66 项（dev + holdout
 | POST | `/dsh-star-curator/suggest` `/withdraw` `/action` | 取消建议四态流转 |
 
 写操作在同一 SQLite 事务内双写业务表＋`panel_edit_audit`；审计**不自动删**（界面/撤销看最近 500 条）。CSV 导出带 `repo_id`（第一列）、标签用 `|` 分隔；导入按 `repo_id` 优先、`full_name` 兜底匹配，空值不动、`__CLEAR__` 才清空。
+
+**AI 标签**（面板工具栏「AI 标签」）：四种模式（现有常用 / 全英文 / 详尽 / 粗略，默认现有常用）+ 范围（还没标签的 / 当前筛选结果）+ 每批 1–50 条（默认 20）；面板只生成提示词，点「跳到 DSH 聊天」由宿主开新对话并填好草稿（**不自动发送**，用户按回车才发）；没有宿主能力时退回复制提示词。AI 输出 CSV 后走「导入 CSV」回填（预览 / 冲突逐条问 / 审计 / 写前备份 / 整批撤销）。面板不调模型、不写库、不新增后端路由。
 **对 GitHub 的真实写（取消星标）不在本插件内**，只由 `D8 星策/execute_unstar.py` 显式执行（需 token、可审计）。
 
 ## 测试
 ```bash
-npm test                        # 全套（47 套件 / 66 项，dev + holdout）
+npm test                        # 全套（48 套件 / 67 项，dev + holdout）
 node tests/run-all.mjs          # 同上（npm test 的实体）
-node tests/feature-contract-check.mjs   # 只核对功能契约（47 条，含 schema fixture 不漂移）
+node tests/feature-contract-check.mjs   # 只核对功能契约（81 条，含 schema fixture 不漂移）
 node tests/theme-check.mjs              # 配色是否跟随皮肤（21 条）
 node tests/contrast-check.mjs           # 双主题 WCAG 实数（16 条）
 node tests/layout-check.mjs             # 1000/760 断点与描边契约（15 条）
