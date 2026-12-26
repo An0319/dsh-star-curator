@@ -68,13 +68,14 @@ const col = (dbPath, sql, ...args) => { const db = new DatabaseSync(dbPath); try
   disp()
 }
 
-// ── R3 审计保留 500：/note 连写 520 次不得让审计表无限增长 ──
+// ── R3 审计不自动删（v0.4.21 维护者判决 2026-12-26）：/note 连写 520 次，账本一页不撕 ──
 {
   const p = mkDb(join(TMP, 'r3.db'))
   const { post, disp } = routesFor(p)
   for (let i = 0; i < 520; i++) await post('/dsh-star-curator/note', { repo_id: 1, note: 'n' + i })
   const n = col(p, 'SELECT COUNT(*) AS n FROM panel_edit_audit').n
-  ok(n <= 500, 'R3 audit rows pruned to <=500 after 520 /note writes (got ' + n + ')')
+  ok(n === 520, 'R3 audit keeps all rows (no silent prune) after 520 /note writes (got ' + n + ')')
+  ok(col(p, 'SELECT COUNT(*) AS n FROM panel_edit_audit WHERE id=1').n === 1, 'R3 oldest audit row still there')
   disp()
 }
 
@@ -92,7 +93,7 @@ const col = (dbPath, sql, ...args) => { const db = new DatabaseSync(dbPath); try
   disp()
 }
 
-// ── R5 标签写同样受审计 500 上限约束 ──
+// ── R5 标签写同样不自动删审计（600 条全留；500 只是界面/撤销显示窗口）──
 {
   const p = mkDb(join(TMP, 'r5.db'))
   const db = new DatabaseSync(p)
@@ -102,7 +103,7 @@ const col = (dbPath, sql, ...args) => { const db = new DatabaseSync(dbPath); try
   }
   const n = db.prepare('SELECT COUNT(*) AS n FROM panel_edit_audit').get().n
   db.close()
-  ok(n <= 500, 'R5 tag audit rows pruned to <=500 after 600 tag writes (got ' + n + ')')
+  ok(n === 600, 'R5 tag audit keeps all rows (no silent prune) after 600 tag writes (got ' + n + ')')
 }
 
 // ── R6 控制字符/双向覆盖字符不得进库（/note 走统一清洗）──

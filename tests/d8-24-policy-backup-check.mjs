@@ -26,7 +26,7 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
 {
   const spec = describeSettings()
   ok(SETTING_KEYS.length === 5 && spec.length === 5, 'settingsSpec = 2 原有 + 3 涨幅开关（bool）')
-  ok(spec.some((s) => s.key === 'starThreshold' && s.type === 'int' && s.min === 1 && s.max === 50 && s.def === 5), 'starThreshold editable int 1-50 def 5')
+  ok(spec.some((s) => s.key === 'hotTopN' && s.type === 'int' && s.min === 1 && s.max === 50 && s.def === 10), 'hotTopN editable int 1-50 def 10')
   ok(spec.some((s) => s.key === 'githubOauthClientId' && s.type === 'text' && s.maxLen === 80), 'githubOauthClientId editable text')
   ok(!spec.some((s) => ['undoWindowHours', 'auditKeep', 'backupKeep'].includes(s.key)), 'three fake knobs absent from settingsSpec')
   ok(!('undoWindowHours' in SETTINGS_SPEC) && !('auditKeep' in SETTINGS_SPEC) && !('backupKeep' in SETTINGS_SPEC), 'three fake knobs absent from SETTINGS_SPEC')
@@ -62,8 +62,8 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
     const r = await post('/dsh-star-curator/settings', { settings: { [k]: v } })
     ok(r.status === 400, `POST ${k} rejected 400`)
   }
-  const good = await post('/dsh-star-curator/settings', { settings: { starThreshold: 7 } })
-  ok(good.status === 200 && good.json.settings.starThreshold === 7, 'POST starThreshold still works')
+  const good = await post('/dsh-star-curator/settings', { settings: { hotTopN: 7 } })
+  ok(good.status === 200 && good.json.settings.hotTopN === 7, 'POST hotTopN still works')
   try { disp && disp() } catch (_) {}
 }
 
@@ -237,7 +237,7 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
   const ins = inputs(page)
   ok(!ins.some((i) => ['撤销窗口', '审计保留', '数据库备份'].includes(i.props['aria-label'])), 'no editable input for the three fixed policies')
   ok(ins.every((i) => ['text', 'password', 'number', 'checkbox'].includes(i.props.type)), 'inputs types sane: ' + JSON.stringify(ins.map((i) => [i.props['aria-label'], i.props.type])))
-  ok(ins.some((i) => i.props.type === 'number' && i.props['aria-label'] === '涨星阈值'), 'starThreshold still an editable number input')
+  ok(ins.some((i) => i.props.type === 'number' && i.props['aria-label'] === '「升温」取涨幅前 N 名'), 'hotTopN still an editable number input')
   ok(ins.some((i) => i.props.type === 'text' && i.props['aria-label'] === 'OAuth App Client ID'), 'OAuth Client ID still an editable text input')
   ok(!SRC.includes('四个参数直接改'), 'client.js source no longer claims four editable params')
 }

@@ -81,6 +81,21 @@ window.__ModuleLoader__.load({
 .gs-growth-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .gs-growth-delta{font-variant-numeric:tabular-nums;color:var(--w-accent);font-weight:600;flex-shrink:0}
 .gs-growth-empty{font-size:12px;color:var(--w-muted)}
+.gs-imp-mask{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.gs-imp-box{width:min(720px,96vw);max-height:86vh;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.gs-imp-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l2)}
+.gs-imp-x{width:28px;height:28px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;font-size:16px;line-height:1;cursor:pointer}
+.gs-imp-body{overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.6}
+.gs-imp-note{font-size:12px;color:var(--w-muted);overflow-wrap:anywhere}
+.gs-imp-conf{display:flex;flex-direction:column;gap:8px}
+.gs-imp-confhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.gs-imp-row{border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.gs-imp-name{font-weight:600;overflow-wrap:anywhere}
+.gs-imp-vals{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.gs-imp-actions{display:flex;flex-wrap:wrap;gap:6px}
+.gs-imp-btn{border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+.gs-imp-btn.gs-on{border-color:var(--dsw-alias-state-business-primary);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 14%,transparent);font-weight:600}
+.gs-imp-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding-top:6px}
 .gs-field-row{display:flex;align-items:center;gap:8px;min-width:0}
 .gs-field-row>input{flex:1;min-width:0}
 .gs-search{flex:1 1 160px;min-width:120px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--w-soft,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
@@ -497,6 +512,8 @@ function createWorkbenchUI(React) {
       // v0.4.21：热度感知 / 历史涨幅（方案 10 v3）——开关默认关；榜单 + 行内按数据成熟度降级
       { id: 'stars.growth', front: 'GrowthBoard', back: '/dsh-star-curator/list', test: 'd8-30-growth-check' },
       { id: 'owned.growth', front: 'GrowthBoard', back: '/dsh-star-curator/owned/fetch', test: 'd8-30-growth-check' },
+      // v0.4.21 方案 11：CSV 二次导入（导出带 repo_id → 预览 → 逐条冲突选择 → 单事务 + 审计 + 写前备份 + 7 天内整批撤销）
+      { id: 'stars.import', front: 'ImportDialog', back: '/dsh-star-curator/import/preview', test: 'd8-31-import-check' },
     ]
     const CATS = ['idea', '插件', 'MCP', '学习', '工具', '待评定']
 
@@ -806,9 +823,9 @@ function createWorkbenchUI(React) {
               h('dt', null, '开源协议'), h('dd', null, !sel.license_spdx ? '未声明' : (String(sel.license_spdx) === 'NOASSERTION' ? '非标准协议（GitHub 未识别）' : sel.license_spdx)),
               h('dt', null, '主页'), h('dd', null, sel.homepage ? (safeHref(sel.homepage) ? h('a', { href: safeHref(sel.homepage), target: '_blank', rel: 'noopener noreferrer' }, sel.homepage) : sel.homepage) : '—'),
               h('dt', null, 'Topics'), h('dd', null, Array.isArray(sel.topics) && sel.topics.length ? sel.topics.join(' / ') : '—'),
-              h('dt', null, '数据抓取'), h('dd', null, sel.fetched_at ? relTime(sel.fetched_at) + '（' + absDate(sel.fetched_at) + '）' : '未抓取过（跑 refresh_owned_repos.py）'),
+              h('dt', null, '数据抓取'), h('dd', null, sel.fetched_at ? relTime(sel.fetched_at) + '（' + absDate(sel.fetched_at) + '）' : '未抓取过（点上方「抓取自有仓」）'),
               h('dt', null, 'Repo ID'), h('dd', null, String(sel.repo_id))),
-            h('p', { className: 'w-muted gs-owned-desc' }, sel.description || '（GitHub 上没有写简介；需要的话在 GitHub 仓库里补一句 description，再跑 refresh_owned_repos.py 就会同步进来）'),
+            h('p', { className: 'w-muted gs-owned-desc' }, sel.description || '（GitHub 上没有写简介；需要的话在 GitHub 仓库里补一句 description，再点「抓取自有仓」就会同步进来）'),
             h('div', { className: 'w-actions' },
               h(W.Button, { icon: 'external', onClick: function () { openGithub(sel) } }, '在 GitHub 打开'),
               h(W.Button, { icon: 'copy', onClick: function () { copyInfo(sel) } }, '复制信息')))
@@ -821,13 +838,14 @@ function createWorkbenchUI(React) {
       var t = v == null ? '' : String(v)
       return '"' + t.replace(/"/g, '""') + '"'
     }
+    // v0.4.21 方案 11：导出加 repo_id（第一列，二次导入靠它精确对上）；标签改用 `|` 分隔（标签里带空格也不怕）
     function toCsv(rows) {
-      var head = ['full_name', 'category', 'value_level', 'status', 'tags', 'stars', 'language', 'pushed_at', 'description', 'user_note']
+      var head = ['repo_id', 'full_name', 'category', 'value_level', 'status', 'tags', 'stars', 'language', 'pushed_at', 'description', 'user_note']
       var lines = [head.join(',')]
       ;(rows || []).forEach(function (c) {
         lines.push([
-          csvCell(c.full_name), csvCell(c.category), csvCell(c.value_level), csvCell(c.status),
-          csvCell((Array.isArray(c.tags) ? c.tags : []).join(' ')), csvCell(c.stars), csvCell(c.language),
+          csvCell(c.repo_id), csvCell(c.full_name), csvCell(c.category), csvCell(c.value_level), csvCell(c.status),
+          csvCell((Array.isArray(c.tags) ? c.tags : []).join('|')), csvCell(c.stars), csvCell(c.language),
           csvCell(c.pushed_at), csvCell(c.description), csvCell(c.user_note),
         ].join(','))
       })
@@ -915,6 +933,86 @@ function createWorkbenchUI(React) {
           : h('span', { className: 'gs-growth-empty' }, '这个窗口还没有数据'))
     }
 
+    // v0.4.21 方案 11：CSV 二次导入弹窗（预览 → 每条冲突自己选「跳过 / 覆盖 / 保留两者 / 全部应用」→ 结果 + 7 天内整批撤销）。
+    // 稳定组件：放 StarsPage 外面，避免每次渲染换类型。
+    function ImportDialog(props) {
+      var st = props.imp
+      if (!st) return null
+      var box = function (children) {
+        return h('div', { className: 'gs-imp-mask', role: 'presentation', onClick: function (e) { if (e.target === e.currentTarget) props.onClose() } },
+          h('div', { className: 'gs-imp-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': '导入 CSV' },
+            h('div', { className: 'gs-imp-head' },
+              h('strong', null, '导入 CSV'),
+              h('button', { type: 'button', className: 'gs-imp-x', 'aria-label': '关闭', onClick: props.onClose }, '×')),
+            h('div', { className: 'gs-imp-body' }, children)))
+      }
+      var fmt = function (v) {
+        if (v == null || v === '') return '（空）'
+        if (Array.isArray(v)) return v.length ? v.join(' / ') : '（空）'
+        return String(v)
+      }
+      if (st.busy) return box(h('p', { className: 'w-muted' }, '正在处理…'))
+      if (st.err) return box(h('div', null,
+        h('p', { className: 'gs-err' }, st.err),
+        h('div', { className: 'gs-imp-foot' }, h(W.Button, { variant: 'ghost', onClick: props.onClose }, '关闭'))))
+      if (st.stage === 'result') {
+        var r = st.result || {}
+        return box(h('div', null,
+          h('p', null, r.undone
+            ? ('已撤销这次导入：恢复了 ' + Number(r.changed_rows || 0) + ' 项' + ((r.skipped_conflicts || 0) ? ('；有 ' + r.skipped_conflicts + ' 项之后又被改过、跳过没动') : '') + '。')
+            : (r.noop ? '没有需要写入的改动（和库里一样，或冲突都选了跳过）。' : ('已写入：' + Number(r.changed_rows || 0) + ' 个仓库、' + Number(r.changed_fields || 0) + ' 项字段；冲突里跳过 ' + Number(r.skipped_conflicts || 0) + ' 项。'))),
+          r.batch_id ? h('p', { className: 'w-muted' }, '写前已自动备份；7 天内可以整批撤销这次导入。') : null,
+          h('div', { className: 'gs-imp-foot' },
+            r.batch_id ? h(W.Button, { onClick: props.onUndo }, '撤销本次导入') : null,
+            h(W.Button, { variant: 'ghost', onClick: props.onClose }, '关闭'))))
+      }
+      var plan = st.plan || {}
+      var sum = plan.summary || {}
+      var conflicts = plan.conflicts || []
+      var dec = st.decisions || {}
+      var undecided = conflicts.filter(function (c) { return !dec[c.key] }).length
+      var canApply = (Number(sum.fill_fields) || 0) > 0 || conflicts.some(function (c) { return dec[c.key] && dec[c.key] !== 'skip' })
+      return box(h('div', null,
+        h('p', null, '共 ' + Number(sum.total || 0) + ' 行：对上 ' + Number(sum.matched || 0) + ' 个仓库；'
+          + '直接补空 ' + Number(sum.fill_fields || 0) + ' 项；冲突 ' + Number(sum.conflict_fields || 0) + ' 项（' + Number(sum.conflict_repos || 0) + ' 个仓库）；'
+          + '没变化 ' + Number(sum.unchanged_rows || 0) + ' 行；库里找不到 ' + Number(sum.unmatched || 0) + ' 行；有问题 ' + Number(sum.invalid || 0) + ' 行。'),
+        (plan.invalid && plan.invalid.length) ? h('div', { className: 'gs-imp-note' }, '有问题的行（不导入）：' + plan.invalid.slice(0, 5).map(function (x) { return '第' + x.line + '行 ' + (x.full_name || x.repo_id || '') + '：' + x.reason }).join('；')) : null,
+        (plan.unmatched && plan.unmatched.length) ? h('div', { className: 'gs-imp-note' }, '库里找不到（不新建）：' + plan.unmatched.slice(0, 5).map(function (x) { return '第' + x.line + '行 ' + (x.full_name || ('#' + x.repo_id)) }).join('；')) : null,
+        conflicts.length
+          ? h('div', { className: 'gs-imp-conf' },
+              h('div', { className: 'gs-imp-confhead' },
+                h('strong', null, '冲突 ' + conflicts.length + ' 项：每条都要你选一个（没有默认）'),
+                h('div', { className: 'gs-imp-actions' },
+                  h(W.Button, { variant: 'ghost', onClick: function () { props.onDecideAll('skip') } }, '全部跳过'),
+                  h(W.Button, { variant: 'ghost', onClick: function () { props.onDecideAll('overwrite') } }, '全部覆盖'),
+                  h(W.Button, { variant: 'ghost', onClick: function () { props.onDecideAll('merge') } }, '全部保留两者'))),
+              conflicts.map(function (c) {
+                var pick = dec[c.key] || ''
+                var btn = function (act, label) {
+                  return h('button', {
+                    key: act, type: 'button',
+                    className: 'gs-imp-btn' + (pick === act ? ' gs-on' : ''),
+                    'aria-pressed': pick === act,
+                    onClick: function () { props.onDecide(c.key, act) },
+                  }, label)
+                }
+                return h('div', { key: c.key, className: 'gs-imp-row' },
+                  h('div', { className: 'gs-imp-name' }, (c.full_name || ('#' + c.repo_id)) + ' · ' + (c.label || c.field)),
+                  h('div', { className: 'gs-imp-vals' },
+                    h('span', null, '库里：' + fmt(c.current)),
+                    h('span', null, '文件：' + fmt(c.incoming))),
+                  h('div', { className: 'gs-imp-actions' },
+                    btn('skip', '跳过'), btn('overwrite', '覆盖'),
+                    c.mergeable ? btn('merge', '保留两者') : null))
+              }))
+          : h('p', { className: 'w-muted' }, '没有冲突。'),
+        h('div', { className: 'gs-imp-foot' },
+          undecided ? h('span', { className: 'w-muted' }, '还有 ' + undecided + ' 项冲突没选') : null,
+          (!undecided && !canApply) ? h('span', { className: 'w-muted' }, '没有需要写入的改动') : null,
+          h(W.Button, { variant: 'primary', disabled: undecided > 0 || !canApply, onClick: props.onApply }, '开始导入'),
+          h(W.Button, { variant: 'ghost', onClick: props.onClose }, '取消'))))
+    }
+
     function StarsPage(props) {
       const qs = React.useState(''), q = qs[0], setQ = qs[1]
       // D8-21-A：已进「待处理」队的仓库，默认不在收藏页出现（页签数字也跟着减），
@@ -928,6 +1026,9 @@ function createWorkbenchUI(React) {
       const rfS = React.useState({ busy: false, msg: '' }), rf = rfS[0], rfSet = rfS[1]
       // v0.4.21：点统计条「待确认 N」只看待确认（再点一次取消）
       const rvS = React.useState(false), reviewPendingOnly = rvS[0], setReviewPendingOnly = rvS[1]
+      // v0.4.21 方案 11：CSV 导入弹窗状态（null | { busy/err/stage/csv/plan/decisions/result }）
+      const imS = React.useState(null), imp = imS[0], setImp = imS[1]
+      const impFileRef = React.useRef(null)
       function doRefresh() {
         if (typeof props.onRefresh !== 'function') { rfSet({ busy: false, msg: '面板未接上，刷新页面再试' }); return }
         rfSet({ busy: true, msg: '' })
@@ -1053,6 +1154,62 @@ function createWorkbenchUI(React) {
           onClick: function () { if (mode) togglePick(c.repo_id); else setSel(selId === c.repo_id ? null : c.repo_id) },
         })
       }
+      function startImportPreview(csvText) {
+        setImp({ busy: true, csv: csvText })
+        writeJson('/dsh-star-curator/import/preview', { csv: csvText }).then(function (plan) {
+          setImp({ stage: 'preview', csv: csvText, plan: plan, decisions: {} })
+        }).catch(function (e) { setImp({ err: String((e && e.message) || e) }) })
+      }
+      function onImportFile(e) {
+        var f = e && e.target && e.target.files && e.target.files[0]
+        if (e && e.target) e.target.value = ''
+        if (!f) return
+        try {
+          var rd = new FileReader()
+          rd.onload = function () { startImportPreview(String(rd.result || '')) }
+          rd.onerror = function () { setImp({ err: '读取文件失败' }) }
+          rd.readAsText(f, 'utf-8')
+        } catch (err) { setImp({ err: String((err && err.message) || err) }) }
+      }
+      function importDecide(key, act) {
+        setImp(function (prev) {
+          if (!prev || !prev.plan) return prev
+          var d = Object.assign({}, prev.decisions || {})
+          d[key] = act
+          return Object.assign({}, prev, { decisions: d })
+        })
+      }
+      function importDecideAll(act) {
+        setImp(function (prev) {
+          if (!prev || !prev.plan) return prev
+          var d = {}
+          ;(prev.plan.conflicts || []).forEach(function (c) {
+            d[c.key] = (act === 'merge' && !c.mergeable) ? 'skip' : act
+          })
+          return Object.assign({}, prev, { decisions: d })
+        })
+      }
+      function importApply() {
+        var cur = imp || {}
+        setImp(Object.assign({}, cur, { busy: true, err: '' }))
+        writeJson('/dsh-star-curator/import/apply', { csv: cur.csv, decisions: cur.decisions || {} }).then(function (j) {
+          setImp({ stage: 'result', result: j })
+          if (typeof props.onReload === 'function') Promise.resolve(props.onReload()).catch(function () {})
+        }).catch(function (e) {
+          setImp({ stage: 'preview', csv: cur.csv, plan: cur.plan, decisions: cur.decisions || {}, err: String((e && e.message) || e) })
+        })
+      }
+      function importUndo() {
+        var bid = imp && imp.result && imp.result.batch_id
+        if (!bid) return
+        setImp(Object.assign({}, imp, { busy: true, err: '' }))
+        writeJson('/dsh-star-curator/import/undo', { batch_id: bid }).then(function (j) {
+          setImp({ stage: 'result', result: { undone: true, changed_rows: j.count || 0, skipped_conflicts: (j.skipped || []).length } })
+          if (typeof props.onReload === 'function') Promise.resolve(props.onReload()).catch(function () {})
+        }).catch(function (e) {
+          setImp(Object.assign({}, imp, { busy: false, err: String((e && e.message) || e) }))
+        })
+      }
       const toolbar = h('div', { className: 'w-toolbar gs-toolbar' },
         h(W.Search, { label: '搜索仓库 / 简介 / 分类', value: q, onChange: function (e) { setQ(e.target.value) } }),
         h('select', { className: 'gs-select', 'aria-label': '按分类筛选', value: cat, onChange: function (e) { setCat(e.target.value) } },
@@ -1061,7 +1218,9 @@ function createWorkbenchUI(React) {
           [['cat', '默认分类'], ['stars', '星数↓'], ['name', '名称'], ['pushed', '更新时间↓']].map(function (x) { return h('option', { key: x[0], value: x[0] }, x[1]) })),
         h('span', { className: 'w-muted' }, '共 ' + shown.length + ' 个'),
         h(W.Button, { variant: mode ? 'primary' : 'ghost', onClick: function () { if (mode) exitMode(); else setMode(true) } }, mode ? '退出批量' : '批量改'),
-        h(W.Button, { icon: 'copy', onClick: function () { downloadCsv('starledger-' + new Date().toISOString().slice(0, 10) + '.csv', toCsv(shown)) } }, '导出 CSV'))
+        h(W.Button, { icon: 'copy', onClick: function () { downloadCsv('starledger-' + new Date().toISOString().slice(0, 10) + '.csv', toCsv(shown)) } }, '导出 CSV'),
+        h(W.Button, { onClick: function () { if (impFileRef.current && impFileRef.current.click) impFileRef.current.click() }, title: '从 CSV 文件把备注 / 标签 / 分类 / 价值级 / 状态导回来（先预览，不直接写库）' }, '导入 CSV'),
+        h('input', { type: 'file', accept: '.csv,text/csv', ref: impFileRef, style: { display: 'none' }, tabIndex: -1, 'aria-hidden': 'true', onChange: onImportFile }))
       const stat = computeStats(all, signal)
       // 界面不写解释性文字：释义一律放 title（悬停可见），不占版面
       const statsBar = h('div', {
@@ -1076,7 +1235,7 @@ function createWorkbenchUI(React) {
           onClick: function () { setReviewPendingOnly(!reviewPendingOnly) },
         }, '待确认 ', h('b', null, String(stat.pending))),
         h('span', { title: '至少带一个标签的仓库数' }, '已打标签 ', h('b', null, String(stat.tagged)), ' / ' + all.length),
-        h('span', { title: '相比上次快照星数上升的仓库数（行内 ↑N 即新增星数）' }, '升温 ', h('b', null, String(stat.hot))))
+        h('span', { title: '比上次快照涨得最多的前 ' + ((vm && vm.settings && vm.settings.hotTopN) || 10) + ' 个（行内 ↑N 是实际新增星数；周/月/季看页顶涨幅榜）' }, '升温 ', h('b', null, String(stat.hot))))
       const tagChips = ((vm && vm.tagIndex) || []).slice(0, 12)
       const tagBar = tagChips.length
         ? h('div', { className: 'w-toolbar gs-tagbar' },
@@ -1147,7 +1306,8 @@ function createWorkbenchUI(React) {
         statsBar,
         tagBar,
         batchBar,
-        h(W.Split, { list: master, detail: detail, selected: !!detailItem, onBack: function () { setSel(null) }, backLabel: '返回列表', listWidth: 380 }))
+        h(W.Split, { list: master, detail: detail, selected: !!detailItem, onBack: function () { setSel(null) }, backLabel: '返回列表', listWidth: 380 }),
+        h(ImportDialog, { imp: imp, onClose: function () { setImp(null) }, onDecide: importDecide, onDecideAll: importDecideAll, onApply: importApply, onUndo: importUndo }))
     }
 
     // D8-19-1 · 待处理页：一张仓一张辩证卡（结论 / 依据 / 最强反方 / 净判断 / 我不确定）。
@@ -1200,7 +1360,7 @@ function createWorkbenchUI(React) {
 
     // D8-18-10（诉求 5）／D2：本页回答「数据对不对、参数在哪调」。
     // 上半是健康计数（schema/仓数/标签/审计/体积/备份/同步）；下半是两项真正可调且会生效的设置
-    // （涨星阈值、OAuth App Client ID），写入 POST /settings → panel_settings 表。
+    // （「升温」取涨幅前 N 名、OAuth App Client ID），写入 POST /settings → panel_settings 表。
     // 撤销窗口／审计保留／备份保留是代码里的固定策略，只以「固定策略（只读）」文字披露，不给编辑框。
     // 破坏性动作（清库/删备份）只说明，不给按钮。
     function ConfigPage(props) {
@@ -1402,7 +1562,7 @@ function createWorkbenchUI(React) {
         ['星标数', String(vm.total == null ? '—' : vm.total)],
         ['自有仓库数', String((vm.owned || []).length)],
         ['标签', ((vm.tagIndex || []).length) + ' 种' + (health.tagRows == null ? '' : ' / ' + health.tagRows + ' 条')],
-        ['审计行数', (vm.auditRows == null ? '—' : vm.auditRows) + ' / 上限 ' + (vm.auditKeep == null ? 500 : vm.auditKeep) + '（撤销窗口 ' + (vm.undoWindowHours == null ? 24 : vm.undoWindowHours) + ' 小时）'],
+        ['审计行数', (vm.auditRows == null ? '—' : vm.auditRows) + ' 条（不自动删；界面显示最近 ' + (vm.auditKeep == null ? 500 : vm.auditKeep) + ' 条、撤销窗口 ' + (vm.undoWindowHours == null ? 24 : vm.undoWindowHours) + ' 小时）'],
         ['库体积', [humanBytes(health.dbBytes) + '　', h('span', { className: 'gs-mono' }, vm.dbPath || 'star_ledger.db')]],
         ['备份', (bk.count == null ? '—' : bk.count + ' 份') + (bk.bytes ? '（合计 ' + humanBytes(bk.bytes) + '）' : '') + (bk.newest ? '　最新 ' + String(bk.newest).replace(/^.*\.bak-/, 'bak-') : '')],
         ['上次同步', syncText],
@@ -1433,7 +1593,7 @@ function createWorkbenchUI(React) {
           setSaving(false)
         }
       }
-      // v0.4.21 红队修正：取消编辑 Client ID 只还原这一项，不连带丢掉其它还没保存的改动（如涨星阈值）
+      // v0.4.21 红队修正：取消编辑 Client ID 只还原这一项，不连带丢掉其它还没保存的改动（如「升温」取前 N 名）
       function cancelCidEdit(key) {
         setCidEdit(false)
         setMsg('')
@@ -1476,7 +1636,7 @@ function createWorkbenchUI(React) {
         ? vm.settingsPolicy
         : [
             { key: 'undoWindowHours', label: '撤销窗口', value: vm.undoWindowHours == null ? 24 : vm.undoWindowHours, unit: '小时' },
-            { key: 'auditKeep', label: '审计保留', value: vm.auditKeep == null ? 500 : vm.auditKeep, unit: '条' },
+            { key: 'auditKeep', label: '审计保留', value: vm.auditKeep == null ? 500 : vm.auditKeep, unit: '条（只显示最近，不自动删）' },
             { key: 'backupKeep', label: '数据库备份', value: vm.backupKeep == null ? 3 : vm.backupKeep, unit: '份' },
           ]
       const policyText = policyTextOf(policy)
@@ -1628,6 +1788,8 @@ function createWorkbenchUI(React) {
             onClick: needCid ? function () { setShowCid(true); openOauthAppPage() } : startLogin,
           }, dfWait ? '在 GitHub 等你授权…' : (authLocked ? '已上锁' : (auth && auth.configured ? '重新授权' : '用 GitHub 登录'))),
           auth && auth.configured && !authLocked ? h(W.Button, { variant: 'ghost', disabled: authBusy, onClick: clearToken }, '退出登录') : null),
+        // v0.4.21 C1 判决：这段「没填 Client ID」的引导分支不可达（内置 OAuth App 永远有 Client ID → clientIdConfigured 恒 true）；
+        // 保留不删，只防将来移除内置 App 时还要重写；新读代码的人看这行就知道它走不到。
         needCid && showCid
           ? h('div', { className: 'w-stack' },
               h('label', { className: 'gs-field' },
@@ -1808,7 +1970,7 @@ function createWorkbenchUI(React) {
     // 契约测试需要有人去跑；这一道不需要——插件一加载就按 FEATURE_CONTRACT 检查前端符号是否还在，
     // 缺一个就在面板顶部挂红条并 console.error。任何人把界面整体重写、把 toCsv 之类弄丢，都会在界面上暴露。
     function frontRegistry() {
-      return { StarsPage: StarsPage, OwnedPage: OwnedPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, toCsv: toCsv, score: score, TagEditor: TagEditor, SegRow: SegRow, Skeleton: Skeleton, Avatar: Avatar, GrowthBoard: GrowthBoard }
+      return { StarsPage: StarsPage, OwnedPage: OwnedPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, toCsv: toCsv, score: score, TagEditor: TagEditor, SegRow: SegRow, Skeleton: Skeleton, Avatar: Avatar, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog }
     }
     function selfCheck(table, reg) {
       const t = table || FEATURE_CONTRACT
@@ -1951,6 +2113,7 @@ function createWorkbenchUI(React) {
         vm: vm, onNote: note, onCategory: cat, onValue: setValue, onStatus: setStatus,
         onBatch: runBatch, onTagAdd: tagAdd, onTagRemove: tagRemove,
         onRefresh: function () { return post('/dsh-star-curator/refresh') },
+        onReload: load,
         onIntent: intent,
         pendingMap: pendingMap, pendingCount: pendingNum,
       })
@@ -1967,7 +2130,7 @@ function createWorkbenchUI(React) {
         subtitle: vm
           ? ('共 ' + Number(vm.total || 0) + ' 个星标'
               + (pendingNum ? ' · 待处理 ' + pendingNum : '')
-              + (hot ? ' · ' + hot + ' 个在涨星' : '')
+              + (hot ? ' · 升温榜 ' + hot + ' 个' : '')
               + (vm.sync ? ' · ' + syncTextOf(vm.sync) : ''))
           : 'GitHub 星标治理',
         // v0.4.21：删掉常驻「重新读取」（只重读本地库，和「刷新星标」混淆）；
@@ -2100,7 +2263,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
     })
     return module.exports
   },

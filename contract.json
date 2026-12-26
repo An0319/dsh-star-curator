@@ -126,6 +126,12 @@
       "front": "GrowthBoard",
       "back": "/dsh-star-curator/owned/fetch",
       "test": "d8-30-growth-check"
+    },
+    {
+      "id": "stars.import",
+      "front": "ImportDialog",
+      "back": "/dsh-star-curator/import/preview",
+      "test": "d8-31-import-check"
     }
   ],
   "removed": [

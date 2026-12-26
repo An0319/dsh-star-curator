@@ -71,9 +71,13 @@ function main() {
     const r = computeSettle({ facts: [fact(1, { user_note: '我要拿它做检索层' })], auditLast: {}, nowIso: NOW })
     eq(r.groups.noIntent.length, 0)
   })
-  check('已确认/已保留的仓不打扰', () => {
-    const r = computeSettle({ facts: [fact(1, { status: 'confirmed' }), fact(2, { status: 'kept' })], auditLast: {}, nowIso: NOW })
-    eq(r.groups.noIntent.length, 0)
+  check('刚确认/保留过（90 天内）不会立刻回来（冷却期）', () => {
+    const r = computeSettle({ facts: [fact(1, { status: 'confirmed', intent: 'x' }), fact(2, { status: 'kept', intent: 'x' })], auditLast: { 1: days(10), 2: days(10) }, nowIso: NOW })
+    eq(r.groups.stale.length, 0)
+  })
+  check('已确认但 90 天没碰 → 按陈旧回来（v0.4.21 B2：确认≠永久免打扰）', () => {
+    const r = computeSettle({ facts: [fact(1, { status: 'confirmed', intent: 'x' })], auditLast: { 1: days(STALE_DAYS + 5) }, nowIso: NOW })
+    eq(r.groups.stale.length, 1)
   })
 
   // —— C. 陈旧（腿 B：很久没碰过）

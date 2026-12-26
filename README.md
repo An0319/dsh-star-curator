@@ -36,10 +36,10 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 
 - **我的仓库**：主从。列表给 ★/语言/最近推送（相对）/已归档；详情给 星标·Fork、未结 Issue、语言、最近推送（相对+绝对）、
   活跃/归档、开源协议、主页、Topics、简介、抓取时间、Repo ID，动作「在 GitHub 打开」「复制信息」。
-  字段来源 `refresh_owned_repos.py`（GitHub repos API 匿名只读 GET，零写）。
-- **数据与健康**（v0.4.10 起，原「配置与管理」）：体检表（schema/星标数/自有仓数/标签/审计行数+上限+撤销窗口/库体积/备份份数/上次完整拉取时间）
-  ＋ **两项真正可调的设置**写 `panel_settings`（涨星阈值、OAuth App Client ID），保存即生效；
-  撤销窗口 24 小时／审计保留 500 条／数据库备份只留最近 3 份是固定策略，只以「固定策略（只读）」文字披露，不给编辑框。破坏性动作（清库、删备份）**不出按钮**。
+  字段来源：面板「抓取自有仓」按钮（`POST /dsh-star-curator/owned/fetch`，GitHub repos API 只读 GET，零写）。
+- **数据与健康**（v0.4.10 起，原「配置与管理」）：体检表（schema/星标数/自有仓数/标签/审计行数+撤销窗口/库体积/备份份数/上次完整拉取时间）
+  ＋ **可调设置**写 `panel_settings`（「升温」取涨幅前 N 名、OAuth App Client ID、三个涨幅开关），保存即生效；
+  撤销窗口 24 小时／审计保留 500 条（只显示最近，**不自动删**）／数据库备份只留最近 3 份是固定策略，只以「固定策略（只读）」文字披露，不给编辑框。破坏性动作（清库、删备份）**不出按钮**。
 
 ## 版本与 schema
 - 插件版本 `0.4.21`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v12**
@@ -60,7 +60,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 ```bash
 node tests/gen-contract.mjs          # 改功能表后重新生成 contract.json
 node tests/feature-contract-check.mjs # 校验：前端符号在、后端路由两端在、测试文件在、json 未过期
-npm test                             # 全套 45 套件 / 64 项（dev + holdout，第一项就是契约核对）
+npm test                             # 全套 47 套件 / 66 项（dev + holdout，第一项就是契约核对）
 ```
 
 新增功能：先在 `FEATURE_CONTRACT` 登记（id / front / back / test），再写实现与测试。
@@ -76,15 +76,18 @@ npm test                             # 全套 45 套件 / 64 项（dev + holdout
 | POST | `/dsh-star-curator/value` | 改价值级（high/mid/low/undecided） |
 | POST | `/dsh-star-curator/batch` | 批量改（需 `confirm:true`，先全量校验再单事务写） |
 | POST | `/dsh-star-curator/undo` | 撤销上一次改动（24h 窗口，审计可查） |
+| POST | `/dsh-star-curator/import/preview` | CSV 导入预览（dry-run：补空/冲突/未匹配/有问题，一行不写库） |
+| POST | `/dsh-star-curator/import/apply` | CSV 导入写入（每条冲突必须选 跳过/覆盖/保留两者；单事务+审计 `op=import`+写前备份） |
+| POST | `/dsh-star-curator/import/undo` | 整批撤销一次导入（按 `batch_id`，7 天内） |
 | POST | `/dsh-star-curator/tags/add` `/remove` `/rename` `/merge` | 多标签维护（单仓 ≤8） |
 | POST | `/dsh-star-curator/suggest` `/withdraw` `/action` | 取消建议四态流转 |
 
-写操作在同一 SQLite 事务内双写业务表＋`panel_edit_audit`；审计只留最近 500 条。
+写操作在同一 SQLite 事务内双写业务表＋`panel_edit_audit`；审计**不自动删**（界面/撤销看最近 500 条）。CSV 导出带 `repo_id`（第一列）、标签用 `|` 分隔；导入按 `repo_id` 优先、`full_name` 兜底匹配，空值不动、`__CLEAR__` 才清空。
 **对 GitHub 的真实写（取消星标）不在本插件内**，只由 `D8 星策/execute_unstar.py` 显式执行（需 token、可审计）。
 
 ## 测试
 ```bash
-npm test                        # 全套（45 套件 / 64 项，dev + holdout）
+npm test                        # 全套（47 套件 / 66 项，dev + holdout）
 node tests/run-all.mjs          # 同上（npm test 的实体）
 node tests/feature-contract-check.mjs   # 只核对功能契约（47 条，含 schema fixture 不漂移）
 node tests/theme-check.mjs              # 配色是否跟随皮肤（21 条）

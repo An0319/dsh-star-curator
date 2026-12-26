@@ -1,0 +1,110 @@
+/**
+ * v0.4.21 维护者判决落地核对（B1 审计不删 / B2 该看一眼冷却 / B3 升温改前 N 名 / B6 陈旧文案 / C1 C4）。
+ * 临时库，不碰真库。
+ */
+import { EventEmitter } from 'node:events'
+import { readFileSync, existsSync, mkdtempSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const ROOT = join(HERE, '..')
+const TMP = mkdtempSync(join(tmpdir(), 'd8verdict-'))
+process.env.D8_STAR_DIR = TMP
+const { schemaPath } = await import(pathToFileURL(join(HERE, 'paths.mjs')).href)
+const SCHEMA = readFileSync(schemaPath(), 'utf8')
+const EDIT = await import(pathToFileURL(join(ROOT, 'lib', 'edit.mjs')).href)
+const SET = await import(pathToFileURL(join(ROOT, 'lib', 'settings.mjs')).href)
+const RADAR = await import(pathToFileURL(join(ROOT, 'lib', 'radar.mjs')).href)
+const { readPanelData, apply } = await import(pathToFileURL(join(ROOT, 'lib', 'index.mjs')).href)
+const SRC = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const EDIT_SRC = readFileSync(join(ROOT, 'lib', 'edit.mjs'), 'utf8')
+const TAGS_SRC = readFileSync(join(ROOT, 'lib', 'tags.mjs'), 'utf8')
+const SF_SRC = readFileSync(join(ROOT, 'lib', 'star_fetch.mjs'), 'utf8')
+const README = readFileSync(join(ROOT, 'README.md'), 'utf8')
+
+let pass = 0, fail = 0
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  FAIL:', m) } }
+const eq = (a, b, m) => ok(a === b, m + '（期望 ' + JSON.stringify(b) + ' 实际 ' + JSON.stringify(a) + '）')
+
+// ── B1 审计不再自动删 ──
+{
+  const p = join(TMP, 'b1.db')
+  const db = new DatabaseSync(p)
+  db.exec(SCHEMA)
+  db.prepare("INSERT INTO repo_facts(repo_id,full_name,category,source,revision_hash) VALUES(1,'a/one','工具','gh','h')").run()
+  const ins = db.prepare("INSERT INTO panel_edit_audit(field,repo_id,value,actor,op,before_json,after_json) VALUES('note',1,'x','t','note','null','\"x\"')")
+  for (let i = 0; i < 520; i++) ins.run()
+  eq(db.prepare('SELECT COUNT(*) AS n FROM panel_edit_audit').get().n, 520, 'B1-1 预置 520 条审计')
+  EDIT.setField(db, { repo_id: 1, field: 'category', value: '学习' })
+  eq(db.prepare('SELECT COUNT(*) AS n FROM panel_edit_audit').get().n, 521, 'B1-2 写一次后是 521 条（不再悄悄删到 500）')
+  ok(db.prepare('SELECT 1 AS x FROM panel_edit_audit WHERE id=1').get(), 'B1-3 最老那条还在')
+  db.close()
+  ok(!/pruneAudit/.test(EDIT_SRC), 'B1-4 edit.mjs 里没有 pruneAudit')
+  ok(!/pruneAudit/.test(TAGS_SRC) && !/pruneAudit/.test(SF_SRC), 'B1-5 tags/star_fetch 也不再调裁剪')
+  ok(/不自动删/.test(SET.policyText()), 'B1-6 固定策略文案写明不自动删：' + SET.policyText())
+  ok(/不自动删/.test(SRC), 'B1-7 设置页审计行文案写明不自动删')
+  ok(EDIT.AUDIT_KEEP === 500, 'B1-8 显示窗口常量仍是 500')
+}
+
+// ── B2 「该看一眼」冷却制（确认过 ≠ 永久免打扰）──
+{
+  const p = join(TMP, 'b2.db')
+  const db = new DatabaseSync(p)
+  db.exec(SCHEMA)
+  const rf = db.prepare("INSERT INTO repo_facts(repo_id,full_name,category,source,revision_hash,intent,created_at) VALUES(?,?,?,?,?,?,datetime('now'))")
+  rf.run(1, 'a/old', '工具', 'gh', 'h1', '用来看文档')
+  rf.run(2, 'b/new', '工具', 'gh', 'h2', '用来做检索')
+  db.prepare("INSERT INTO repo_reviews(repo_id,review,review_status) VALUES(1,NULL,'confirmed'),(2,NULL,'confirmed')").run()
+  // repo1 的最近人工改动在 120 天前（= 12-23 那批确认的缩影）；repo2 在 10 天前
+  db.prepare("INSERT INTO panel_edit_audit(field,repo_id,value,actor,op,ts) VALUES('status',1,'confirmed','t','status',datetime('now','-120 days'))").run()
+  db.prepare("INSERT INTO panel_edit_audit(field,repo_id,value,actor,op,ts) VALUES('status',2,'confirmed','t','status',datetime('now','-10 days'))").run()
+  db.close()
+  const vm = readPanelData(p)
+  const ids = (vm.settle && vm.settle.ids) || []
+  ok(ids.includes(1), 'B2-1 已确认但 120 天没碰 → 回到「该看一眼」：' + JSON.stringify(ids))
+  ok(!ids.includes(2), 'B2-2 刚确认过（10 天前）→ 冷却期不打扰')
+}
+
+// ── B3 「升温」= 涨幅前 N 名 ──
+{
+  const spec = SET.SETTINGS_SPEC.hotTopN
+  ok(!!spec && spec.type === 'int' && spec.def === 10 && spec.min === 1 && spec.max === 50, 'B3-1 hotTopN 设置存在（1–50，默认 10）')
+  ok(!('starThreshold' in SET.SETTINGS_SPEC), 'B3-2 旧 starThreshold 已撤')
+  ok(/取涨幅前 N 名/.test(spec.label), 'B3-3 标签写明「取涨幅前 N 名」')
+  ok(RADAR.DEFAULT_HOT_TOP_N === 10, 'B3-4 雷达默认 topN=10')
+  // 12 个在涨的仓：只有前 3 个 hot（不再是 ≥5 星全亮）
+  const rows = []
+  for (let i = 1; i <= 12; i++) {
+    rows.push({ repo_id: i, taken_at: '2026-12-01T00:00:00Z', stars: 100, language: 'Go' })
+    rows.push({ repo_id: i, taken_at: '2026-12-20T00:00:00Z', stars: 100 + i * 3, language: 'Go' })
+  }
+  const sig = RADAR.computeSignal(rows, { topN: 3 })
+  const hots = Object.values(sig).filter((v) => v.hot).map((v) => v.repo_id).sort((a, b) => a - b)
+  eq(JSON.stringify(hots), JSON.stringify([10, 11, 12]), 'B3-5 12 个都在涨时只有前 3 名算升温')
+  eq(Object.keys(sig).length, 12, 'B3-6 其余 9 个仍有增量信号（行内 ↑N 照常显示）')
+  ok(/比上次快照涨得最多的前 /.test(SRC) && /hotTopN/.test(SRC), 'B3-7 统计条提示写明「涨得最多的前 N 个」')
+  ok(/升温榜 /.test(SRC), 'B3-8 页头副标题改叫「升温榜 N 个」（不再是 N 个在涨星）')
+  ok(!/starThreshold/.test(SRC) && !/涨星阈值/.test(SRC), 'B3-9 界面不再出现旧「涨星阈值」')
+}
+
+// ── B6 陈旧文案（refresh_owned_repos.py → 抓取自有仓按钮）──
+{
+  ok(!/refresh_owned_repos/.test(SRC), 'B6-1 client.js 不再提 refresh_owned_repos.py')
+  ok(!/refresh_owned_repos/.test(README), 'B6-2 README 不再提 refresh_owned_repos.py')
+  ok(SRC.includes('点上方「抓取自有仓」') && SRC.includes('再点「抓取自有仓」就会同步进来'), 'B6-3 文案指向面板已有按钮')
+  ok(/owned\/fetch/.test(README), 'B6-4 README 写明字段来源是 /owned/fetch')
+}
+
+// ── C1 死分支保留并注明 / C4 过期预览图 ──
+{
+  ok(SRC.includes('needCid && showCid') && /不可达/.test(SRC), 'C1-1 authBlock 不可达分支保留并加注释')
+  ok(!existsSync(join(ROOT, 'preview.png')), 'C4-1 过期 preview.png 已删（部署真机后截新图补回）')
+  // tools/ 只在源码工作区有（发布包白名单不带）；有 tools 目录就必须保留生成脚本
+  ok(!existsSync(join(ROOT, 'tools')) || existsSync(join(ROOT, 'tools', 'render_preview_png.py')), 'C4-2 生成脚本保留')
+}
+
+console.log((fail ? 'FAIL' : 'PASS') + ' d8-32-verdict-check ' + pass + '/' + (pass + fail))
+process.exit(fail ? 1 : 0)

@@ -48,7 +48,7 @@ const disp = apply({ get: (n) => (n === 'webServer' ? server : null) }, { dbPath
 if (!holdout) {
   // ── 1. /list 暴露设置（缺行时回落默认值）──
   const a = await list()
-  ok(a.settings && a.settings.starThreshold === 5, 'settings.starThreshold default 5')
+  ok(a.settings && a.settings.hotTopN === 10, 'settings.hotTopN default 10')
   // D2：三个假旋钮改为只读披露——不再出现在可编辑 settings 里，改以顶层常量 + 披露文案给真实值
   ok(a.settings.undoWindowHours === undefined && a.settings.backupKeep === undefined && a.settings.auditKeep === undefined, 'fake knobs not in editable settings')
   ok(a.undoWindowHours === 24 && a.auditKeep === 500 && a.backupKeep === 3, 'read-only policy values 24/500/3 exposed')
@@ -59,7 +59,7 @@ if (!holdout) {
   ok(typeof a.settingsDisclosure === 'string' && /24\s*小时/.test(a.settingsDisclosure)
     && /500\s*条/.test(a.settingsDisclosure) && /3\s*份/.test(a.settingsDisclosure), 'disclosure text carries 24h/500/3')
   ok(Array.isArray(a.settingsSpec) && a.settingsSpec.length === 5
-    && a.settingsSpec.some((s) => s.key === 'starThreshold' && s.type === 'int')
+    && a.settingsSpec.some((s) => s.key === 'hotTopN' && s.type === 'int' && s.def === 10)
     && a.settingsSpec.some((s) => s.key === 'githubOauthClientId' && s.type === 'text')
     && a.settingsSpec.some((s) => s.key === 'starsGrowth' && s.type === 'bool' && s.def === 0)
     && a.settingsSpec.some((s) => s.key === 'ownedGrowth' && s.type === 'bool' && s.def === 0)
@@ -83,17 +83,17 @@ if (!holdout) {
   ok(own && own.homepage === 'https://x.y', 'owned.homepage exposed')
 
   // ── 4. POST /settings 写入并回读 ──
-  const w = await post('/dsh-star-curator/settings', { settings: { starThreshold: 9 } })
+  const w = await post('/dsh-star-curator/settings', { settings: { hotTopN: 9 } })
   ok(w.status === 200 && w.json && w.json.ok, 'POST /settings ok')
-  ok(w.json && w.json.settings && w.json.settings.starThreshold === 9, 'POST /settings echoes 9')
+  ok(w.json && w.json.settings && w.json.settings.hotTopN === 9, 'POST /settings echoes 9')
   const b = await list()
-  ok(b.settings.starThreshold === 9, '/list reflects new threshold')
-  ok(String(one("SELECT value FROM panel_settings WHERE key='starThreshold'").value) === '9', 'panel_settings row written')
+  ok(b.settings.hotTopN === 9, '/list reflects new hotTopN')
+  ok(String(one("SELECT value FROM panel_settings WHERE key='hotTopN'").value) === '9', 'panel_settings row written')
 
   // ── 5. 非法值 / 未知键整批拒，不留半截设置 ──
-  const bad1 = await post('/dsh-star-curator/settings', { settings: { starThreshold: 999 } })
+  const bad1 = await post('/dsh-star-curator/settings', { settings: { hotTopN: 999 } })
   ok(bad1.status === 400, 'out-of-range rejected 400')
-  ok((await list()).settings.starThreshold === 9, 'reject leaves value untouched')
+  ok((await list()).settings.hotTopN === 9, 'reject leaves value untouched')
   const bad2 = await post('/dsh-star-curator/settings', { settings: { nope: 1 } })
   ok(bad2.status === 400, 'unknown key rejected 400')
   const bad3 = await post('/dsh-star-curator/settings', { settings: { auditKeep: 1 } })
@@ -105,31 +105,37 @@ if (!holdout) {
   const mixed = await post('/dsh-star-curator/settings', { settings: { backupKeep: 5, undoWindowHours: 0 } })
   ok(mixed.status === 400, 'one bad value rejects whole batch')
   const after = await list()
-  ok(after.settings.starThreshold === 9 && after.settings.undoWindowHours === undefined && after.auditKeep === 500 && after.backupKeep === 3, 'rejected batch writes nothing')
+  ok(after.settings.hotTopN === 9 && after.settings.undoWindowHours === undefined && after.auditKeep === 500 && after.backupKeep === 3, 'rejected batch writes nothing')
   ok(!one("SELECT value FROM panel_settings WHERE key='backupKeep'") && !one("SELECT value FROM panel_settings WHERE key='auditKeep'") && !one("SELECT value FROM panel_settings WHERE key='undoWindowHours'"), 'no policy rows written to panel_settings')
 
-  // ── 6. 阈值真的接到雷达判定上（降到 1 时 delta 2 也算 hot）──
+  // ── 6. 名额真的接到雷达判定上（v0.4.21 B3：「升温」= 涨幅前 N 名，不再固定 5 星）──
   {
     const db = new DatabaseSync(dbPath)
     db.prepare("INSERT INTO star_snapshots(repo_id,taken_at,stars) VALUES(501,'2026-12-01T00:00:00Z',10)").run()
     db.prepare("INSERT INTO star_snapshots(repo_id,taken_at,stars) VALUES(501,'2026-12-20T00:00:00Z',12)").run()
+    db.prepare("INSERT INTO star_snapshots(repo_id,taken_at,stars) VALUES(502,'2026-12-01T00:00:00Z',10)").run()
+    db.prepare("INSERT INTO star_snapshots(repo_id,taken_at,stars) VALUES(502,'2026-12-20T00:00:00Z',20)").run()
+    db.prepare("INSERT INTO star_snapshots(repo_id,taken_at,stars) VALUES(503,'2026-12-01T00:00:00Z',10)").run()
+    db.prepare("INSERT INTO star_snapshots(repo_id,taken_at,stars) VALUES(503,'2026-12-20T00:00:00Z',15)").run()
     db.close()
   }
-  const c = await list()
-  ok(!c.valueSignal || !c.valueSignal['501'] || !c.valueSignal['501'].hot, 'delta 2 not hot at threshold 9')
-  await post('/dsh-star-curator/settings', { settings: { starThreshold: 1 } })
+  await post('/dsh-star-curator/settings', { settings: { hotTopN: 1 } })
   const d = await list()
-  ok(d.valueSignal && d.valueSignal['501'] && d.valueSignal['501'].hot === true, 'delta 2 hot at threshold 1')
+  ok(d.valueSignal && d.valueSignal['502'] && d.valueSignal['502'].hot === true, 'topN=1 → 涨最多的 502 升温')
+  ok(d.valueSignal['501'] && d.valueSignal['501'].hot === false && d.valueSignal['503'].hot === false, 'topN=1 → 501/503 不升温（但仍有增量信号）')
+  await post('/dsh-star-curator/settings', { settings: { hotTopN: 2 } })
+  const d2 = await list()
+  ok(d2.valueSignal['503'].hot === true && d2.valueSignal['501'].hot === false, 'topN=2 → 502/503 升温，501 不升温')
 } else {
   // holdout：空库默认值 + 只读策略拒写 + 可编辑项边界
   const a = await list()
-  ok(a.settings.starThreshold === 5 && a.auditKeep === 500 && a.backupKeep === 3 && a.undoWindowHours === 24, 'holdout defaults intact')
+  ok(a.settings.hotTopN === 10 && a.auditKeep === 500 && a.backupKeep === 3 && a.undoWindowHours === 24, 'holdout defaults intact')
   ok(a.health && a.health.repos === 0, 'holdout health.repos 0 on empty db')
   const w = await post('/dsh-star-curator/settings', { settings: { auditKeep: 50 } })
   ok(w.status === 400, 'holdout auditKeep is read-only (rejected)')
   const f = await post('/dsh-star-curator/settings', { settings: { undoWindowHours: 168 } })
   ok(f.status === 400, 'holdout undoWindowHours is read-only (rejected)')
-  const g = await post('/dsh-star-curator/settings', { settings: { starThreshold: 1.5 } })
+  const g = await post('/dsh-star-curator/settings', { settings: { hotTopN: 1.5 } })
   ok(g.status === 400, 'holdout non-integer rejected')
   const t = await post('/dsh-star-curator/settings', { settings: { githubOauthClientId: 'Iv1.0123456789abcdef' } })
   ok(t.status === 200 && t.json.settings.githubOauthClientId === 'Iv1.0123456789abcdef', 'holdout text setting writable')

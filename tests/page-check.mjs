@@ -158,8 +158,8 @@ function devTest() {
   // 7-B（G6/G7/G8/G10/G11）：导出 / 概览 / 相关度 / 键盘 / 密度
   check(dev, 'export csv button present', texts(stars).join('|').includes('导出 CSV'))
   check(dev, 'overview stats bar present', texts(stars).join('|').includes('已确认') && texts(stars).join('|').includes('升温'))
-  const csv = T.toCsv([{ full_name: 'a/b', category: '工具', value_level: 'high', status: 'confirmed', tags: ['爬虫', 'OCR'], stars: 12, language: 'Python', pushed_at: '2026-12-01T00:00:00Z', description: '有"引号"的说明', user_note: '我的备注' }])
-  check(dev, 'csv header + escaping', csv.split('\n')[0] === 'full_name,category,value_level,status,tags,stars,language,pushed_at,description,user_note' && csv.includes('"有""引号""的说明"') && csv.includes('"爬虫 OCR"'), csv.slice(0, 160))
+  const csv = T.toCsv([{ repo_id: 7, full_name: 'a/b', category: '工具', value_level: 'high', status: 'confirmed', tags: ['爬虫', 'OCR'], stars: 12, language: 'Python', pushed_at: '2026-12-01T00:00:00Z', description: '有"引号"的说明', user_note: '我的备注' }])
+  check(dev, 'csv header + escaping', csv.split('\n')[0] === 'repo_id,full_name,category,value_level,status,tags,stars,language,pushed_at,description,user_note' && csv.includes('"有""引号""的说明"') && csv.includes('"爬虫|OCR"') && csv.split('\n')[1].startsWith('"7",'), csv.slice(0, 160))
   check(dev, 'csv row count', csv.split('\n').length === 2)
   const pool = [{ repo_id: 1, full_name: 'zzz/x', description: 'pdf 工具' }, { repo_id: 2, full_name: 'pdf-reader/core', description: 'x' }, { repo_id: 3, full_name: 'a/b', description: 'x', tags: ['pdf'] }]
   const ranked = T.filterAndSort(pool, { query: 'pdf', sort: 'cat' })
