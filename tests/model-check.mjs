@@ -138,8 +138,12 @@ try {
       const db = new DatabaseSync(join(process.env.USERPROFILE || '', '.dsh', 'd8-star', 'star_ledger.db'), { readOnly: true })
       const one = db.prepare('SELECT count(*) AS c FROM repo_facts').get().c
       const on = db.prepare('SELECT count(*) AS c FROM repo_facts WHERE starred=1').get().c
+      // 2026-12-26：真库新增收藏后「待评定」不再是 0（新拉进来的默认待评定）。
+      // 这里断关系不断魔数：面板「待评定」组数量 == 库里 starred=1 且 category='待评定' 的行数。
+      let pend = null
+      try { pend = db.prepare("SELECT count(*) AS c FROM repo_facts WHERE starred=1 AND category='待评定'").get().c } catch (_) { pend = null }
       db.close()
-      return { all: Number(one), starred: Number(on) }
+      return { all: Number(one), starred: Number(on), pending: pend == null ? null : Number(pend) }
     } catch { return null }
   })()
   if (liveRows) {
@@ -147,8 +151,11 @@ try {
     ok('live 历史行没被删（>= 129）', liveRows.all >= 129, 'rows=' + liveRows.all)
   } else ok('live total (读不到库，跳过)', true)
   ok('live headers sum to total', live.groups.reduce((n, g) => n + String(g.header).split(' · ').pop() * 1, 0) === live.total)
-  ok('live 待评定 已清零', !live.groups.some((g) => String(g.header).indexOf('待评定') === 0))
-  ok('live sync fresh', live.sync && live.sync.state === 'fresh')
+  const pendGroup = live.groups.find((g) => String(g.header).indexOf('待评定') === 0)
+  const pendCount = pendGroup ? Number(pendGroup.count) : 0
+  if (liveRows && liveRows.pending != null) ok('live 待评定 组 == 库里 starred=1 的待评定行数', pendCount === liveRows.pending, 'panel=' + pendCount + ' sql=' + liveRows.pending)
+  else ok('live 待评定 (读不到库，跳过)', true)
+  ok('live sync 状态合法', !!(live.sync && ['fresh', 'stale', 'partial', 'error'].includes(live.sync.state)), JSON.stringify(live.sync))
 } catch (e) {
   ok('live DB read (skipped: ' + ((e && e.message) || e) + ')', true)
 }

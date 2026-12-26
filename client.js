@@ -67,10 +67,18 @@ window.__ModuleLoader__.load({
 .gs-legend{font-size:12px;color:var(--gs-text-dim)}
 .gs-stats{font-size:12px;color:var(--gs-text-dim);gap:14px;padding:0 0 10px}
 .gs-stats b{color:var(--gs-text);font-variant-numeric:tabular-nums;font-weight:600}
+.gs-statbtn{appearance:none;border:0;background:transparent;color:inherit;font:inherit;padding:0;cursor:pointer}
+.gs-statbtn:hover{color:var(--gs-text)}
+.gs-statbtn.gs-on{color:var(--w-accent);font-weight:600}
+.gs-field-row{display:flex;align-items:center;gap:8px;min-width:0}
+.gs-field-row>input{flex:1;min-width:0}
 .gs-search{flex:1 1 160px;min-width:120px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--w-soft,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
 .gs-select{height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--w-soft,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
 .gs-count{font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .gs-stars{flex:none;font-size:11px;color:var(--dsw-alias-state-warn-label);font-variant-numeric:tabular-nums}
+/* 矮窗防塌：Stars 页顶部的刷新条/工具条/统计条/标签条在 flex 列里不许被压缩。
+   真机 2026-12-26 实证：窗口矮时「刷新星标」整条被压成 1px，用户找不到入口。 */
+.gs-stars>.w-actions,.gs-stars>.w-toolbar{flex-shrink:0}
 .gs-note2{flex:1 1 100%;color:var(--dsw-alias-label-primary)}
 .gs-meta{font-size:11px;color:var(--dsw-alias-label-tertiary)}
     .gs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 100%;padding-top:4px}
@@ -848,6 +856,8 @@ function createWorkbenchUI(React) {
       // D8-20-1：刷新入口就摆在库的头上。采集节奏如果靠"想起来才去开终端跑脚本"，
       // 快照就永远只有一层，涨星趋势永远算不出来——所以这个按钮是趋势的地基，不是装饰。
       const rfS = React.useState({ busy: false, msg: '' }), rf = rfS[0], rfSet = rfS[1]
+      // v0.4.21：点统计条「待确认 N」只看待确认（再点一次取消）
+      const rvS = React.useState(false), reviewPendingOnly = rvS[0], setReviewPendingOnly = rvS[1]
       function doRefresh() {
         if (typeof props.onRefresh !== 'function') { rfSet({ busy: false, msg: '面板未接上，刷新页面再试' }); return }
         rfSet({ busy: true, msg: '' })
@@ -944,10 +954,13 @@ function createWorkbenchUI(React) {
       if (tagSel) shown = shown.filter(function (c) { return (c.tags || []).indexOf(tagSel) >= 0 })
       if (settleOnly) shown = shown.filter(function (c) { return settleSet[c.repo_id] === true })
       if (onlyPending) shown = shown.filter(function (c) { return pendMap[c.repo_id] === true })
+      if (reviewPendingOnly) shown = shown.filter(function (c) { return statusKey(c.status) === 'pending' })
       const signal = (vm && vm.valueSignal) || {}
       listRef.current = shown.map(function (c) { return c.repo_id })
       allRef.current = all
-      const active = !!(String(q).trim() || cat || sortBy !== 'cat' || tagSel)
+      // 筛选态判定必须含 settleOnly / onlyPending：否则点「该看一眼 N 个」只改按钮样式，
+      // 列表仍走 else 分支按 groups 全量渲染（真机 2026-12-26 实证：点了没反应）。
+      const active = !!(String(q).trim() || cat || sortBy !== 'cat' || tagSel || settleOnly || onlyPending || reviewPendingOnly)
       const detailItem = selId == null ? null : all.filter(function (c) { return c.repo_id === selId })[0]
       function togglePick(id) {
         setPicked(function (prev) { return prev.indexOf(id) >= 0 ? prev.filter(function (x) { return x !== id }) : prev.concat([id]) })
@@ -983,7 +996,12 @@ function createWorkbenchUI(React) {
         title: '↑N = 比上次快照多 N 星；快捷键：/ 搜索 · j/k 上下 · Enter 打开 · Esc 清空',
       },
         h('span', { title: '已复核确认的仓库数' }, '已确认 ', h('b', null, String(stat.confirmed))),
-        h('span', { title: '尚未复核的仓库数' }, '待确认 ', h('b', null, String(stat.pending))),
+        h('button', {
+          type: 'button', className: 'gs-statbtn' + (reviewPendingOnly ? ' gs-on' : ''),
+          'aria-pressed': !!reviewPendingOnly,
+          title: '只看待确认（点击筛选 / 再点取消）',
+          onClick: function () { setReviewPendingOnly(!reviewPendingOnly) },
+        }, '待确认 ', h('b', null, String(stat.pending))),
         h('span', { title: '至少带一个标签的仓库数' }, '已打标签 ', h('b', null, String(stat.tagged)), ' / ' + all.length),
         h('span', { title: '相比上次快照星数上升的仓库数（行内 ↑N 即新增星数）' }, '升温 ', h('b', null, String(stat.hot))))
       const tagChips = ((vm && vm.tagIndex) || []).slice(0, 12)
@@ -1022,7 +1040,10 @@ function createWorkbenchUI(React) {
       if (active) {
         master = shown.length
           ? h('div', null, shown.map(rowEl))
-          : h(W.Empty, { title: '没有匹配的仓库', icon: 'search', children: '试试换个关键词或分类' })
+          : h(W.Empty, {
+              title: '没有匹配的仓库', icon: 'search',
+              children: reviewPendingOnly ? '当前在「只看待确认」筛选里；再点一次统计条上的「待确认」即可取消' : '试试换个关键词或分类',
+            })
       } else {
         // D8-22-3：分类视图恢复全量（待处理只在行上打标），分组头用后端给的原始计数。
         master = h('div', null, groups.map(function (g) {
@@ -1128,6 +1149,9 @@ function createWorkbenchUI(React) {
       // D8-21：设备授权流（点按钮 → GitHub 授权页 → 这一页自己变已登录）
       const dfs = React.useState(null), df = dfs[0], setDf = dfs[1]
       const cids = React.useState(''), cid = cids[0], setCid = cids[1]
+      // v0.4.21：OAuth App Client ID 默认只读，点「修改」弹确认框，确认后才给编辑框
+      const cies = React.useState(false), cidEdit = cies[0], setCidEdit = cies[1]
+      const clds = React.useState(false), cidDlg = clds[0], setCidDlg = clds[1]
       // ── D8-19-4/5 · 上传体检（同文件 §一②）
       const ups = React.useState({ dir: '', audit: null, label: '', plan: null, card: '', msg: '', busy: false, confirm: '', planBusy: false })
       const up = ups[0], setUp = ups[1]
@@ -1162,6 +1186,7 @@ function createWorkbenchUI(React) {
               if (a) setAuth(a)
               // D8-22-12：GitHub 可能只授到 public_repo（窄于请求的 repo）。完成提示里直接给重新授权指引。
               setAuthMsg('已登录 · 令牌 ' + String((a && a.masked) || (j && j.masked) || '')
+                + (df && df.fallback ? '；自定义 Client ID 用不了，本次用内置 OAuth App 登录' : '')
                 + (j && (j.scopeWarning || j.needsRepoScope)
                     ? '；' + (j.scopeWarning || '授权范围不含 repo：私有仓收藏仍不可见。请重新授权并授予 repo 权限。')
                     : ''))
@@ -1229,6 +1254,8 @@ function createWorkbenchUI(React) {
         try {
           const j = await props.onAuthDeviceStart('repo')
           if (!j || !j.user_code) throw new Error((j && j.error) || '没能拿到授权码')
+          // v0.4.21 红队修正：自定义 Client ID 坏了后端会回退内置，必须告诉用户，不能静默换掉
+          if (j.clientFallback) setAuthMsg('自定义 OAuth App Client ID 用不了：本次已自动改用内置 OAuth App 登录（可在「OAuth App Client ID」改回或留空）')
           const uri = j.verification_uri || 'https://github.com/login/device'
           const sep = uri.indexOf('?') < 0 ? '?' : '&'
           const deep = uri + sep + 'user_code=' + encodeURIComponent(String(j.user_code))
@@ -1237,6 +1264,7 @@ function createWorkbenchUI(React) {
           setDf({
             phase: 'waiting', code: j.user_code, uri: uri, deep: deep,
             interval: j.interval || 5, flowId: j.flow_id, opened: landed, msg: '',
+            fallback: !!j.clientFallback,
           })
           try { navigator.clipboard.writeText(String(j.user_code)) } catch (e) { /* 剪贴板不可用：码就在屏幕上 */ }
         } catch (e) {
@@ -1319,6 +1347,7 @@ function createWorkbenchUI(React) {
         try {
           await props.onSaveSettings(d)
           setDraft(null)
+          setCidEdit(false)
           setMsg('已保存，立即生效')
         } catch (e) {
           setMsg('保存失败：' + String((e && e.message) || e))
@@ -1326,7 +1355,43 @@ function createWorkbenchUI(React) {
           setSaving(false)
         }
       }
+      // v0.4.21 红队修正：取消编辑 Client ID 只还原这一项，不连带丢掉其它还没保存的改动（如涨星阈值）
+      function cancelCidEdit(key) {
+        setCidEdit(false)
+        setMsg('')
+        setDraft(function (prev) {
+          if (!prev) return null
+          const n = Object.assign({}, prev)
+          n[key] = cur[key]
+          const dirty = Object.keys(n).some(function (k) { return String(n[k]) !== String(cur[k] == null ? '' : cur[k]) })
+          return dirty ? n : null
+        })
+      }
       const fields = spec.map(function (s) {
+        if (s && s.key === 'githubOauthClientId') {
+          const cidVal = d[s.key] == null ? '' : String(d[s.key])
+          if (!cidEdit) {
+            return h('div', { key: s.key, className: 'gs-field' },
+              h('span', { className: 'gs-field-label' }, s.label),
+              h('div', { className: 'gs-field-row' },
+                h('input', { type: 'text', readOnly: true, 'aria-label': s.label, value: cidVal, title: '只读；点右侧「修改」才可改' }),
+                h(W.Button, { onClick: function () { setCidDlg(true) } }, '修改')),
+              h('em', { className: 'gs-field-hint' }, '只读 · 公开标识，不是密钥；点「修改」可换用自己的 OAuth App'))
+          }
+          return h('div', { key: s.key, className: 'gs-field' },
+            h('span', { className: 'gs-field-label' }, s.label),
+            h('div', { className: 'gs-field-row' },
+              h('input', {
+                type: 'text', autoComplete: 'off', spellCheck: false, maxLength: s.maxLen == null ? undefined : s.maxLen,
+                'aria-label': s.label, placeholder: '留空 = 用内置 OAuth App',
+                value: cidVal,
+                onChange: function (e) { setOne(s.key, e.target.value) },
+              }),
+              h(W.Button, { variant: 'primary', disabled: saving, onClick: save }, '保存')),
+            h('em', { className: 'gs-field-hint' }, '留空 = 用内置 OAuth App；格式不对会拒绝保存'),
+            h('div', { className: 'w-actions' },
+              h(W.Button, { variant: 'ghost', onClick: function () { cancelCidEdit(s.key) } }, '取消')))
+        }
         return renderSettingField(s, d[s.key], setOne)
       })
       const policy = Array.isArray(vm.settingsPolicy) && vm.settingsPolicy.length
@@ -1521,7 +1586,7 @@ function createWorkbenchUI(React) {
               h('div', { className: 'w-muted' }, '在 GitHub 点 Authorize，这一页会自己变成「已登录」；码 15 分钟内有效。'))
           : null,
         dfErr ? h(W.Status, { tone: 'error' }, String(df.msg || '授权没有完成')) : null,
-        authMsg ? h(W.Status, { tone: /失败/.test(authMsg) ? 'error' : 'success' }, authMsg) : null,
+        authMsg ? h(W.Status, { tone: /失败/.test(authMsg) ? 'error' : (/用不了|回退/.test(authMsg) ? 'warn' : 'success') }, authMsg) : null,
         h('details', { className: 'gs-adv' },
           h('summary', null, '改用细粒度令牌（进阶）'),
           h('label', { className: 'gs-field' },
@@ -1621,6 +1686,17 @@ function createWorkbenchUI(React) {
           helpItems.map(function (it, i) {
             return h('li', { key: 'hp' + i }, h('strong', null, it[0]), '：', it[1])
           })))
+      const cidDialog = cidDlg ? h(W.Dialog, {
+        title: '修改 OAuth App Client ID', closeLabel: '关闭',
+        onClose: function () { setCidDlg(false) },
+      },
+        h('div', { className: 'w-stack' },
+          h('p', null, '默认使用内置 OAuth App：作者注册的公共客户端，所有用户默认共用同一个 Client ID。它是公开标识、不是密钥（Device Flow 不需要 secret），所以可以内置。'),
+          h('p', null, '只有想换用你自己在 GitHub 注册的 OAuth App 时才需要改：GitHub → Settings → Developer settings → OAuth Apps 新建一个，勾上 Enable Device Flow，把它的 Client ID 粘进来。'),
+          h('p', null, '注意：格式不对（删错字符等）会拒绝保存；留空保存 = 恢复用内置。万一填了能保存但用不了的 Client ID，登录时会自动改用内置 App，并在登录区提示。'),
+          h('div', { className: 'w-actions' },
+            h(W.Button, { variant: 'primary', onClick: function () { setCidDlg(false); setCidEdit(true) } }, '我确认，继续修改'),
+            h(W.Button, { variant: 'ghost', onClick: function () { setCidDlg(false) } }, '取消')))) : null
       return h('div', { className: 'w-content-pad w-stack' },
         h('dl', { className: 'w-definition' }, defs),
         h('div', { className: 'w-section-title' }, '可调项'),
@@ -1633,7 +1709,8 @@ function createWorkbenchUI(React) {
         h('p', { className: 'w-muted gs-policy' }, policyText),
         authBlock,
         uploadBlock,
-        helpBlock)
+        helpBlock,
+        cidDialog)
     }
 
     // 三态之「加载中」：骨架屏（aria-busy，prefers-reduced-motion 下静止）
@@ -1751,7 +1828,10 @@ function createWorkbenchUI(React) {
         { id: 'config', label: '数据与健康' },
       ]
       let content
-      if (err) content = h(W.Status, { tone: 'error' }, '加载失败：' + err + '（点右上「重新读取」重试）')
+      if (err) content = h('div', { className: 'w-stack' },
+        h(W.Status, { tone: 'error' }, '加载失败：' + err),
+        h('div', { className: 'w-actions' },
+          h(W.Button, { icon: 'refresh', variant: 'primary', disabled: busy, onClick: load }, busy ? '读取中…' : '重试')))
       else if (!vm) content = h(Skeleton, { rows: 6 })
       else if (tab === 'owned') content = h(OwnedPage, { vm: vm, onOwnedFetch: function () { return post('/dsh-star-curator/owned/fetch') } })
       else if (tab === 'pending') content = h(SuggestPage, { vm: vm, onAction: act })
@@ -1796,11 +1876,12 @@ function createWorkbenchUI(React) {
               + (hot ? ' · ' + hot + ' 个在涨星' : '')
               + (vm.sync ? ' · ' + syncTextOf(vm.sync) : ''))
           : 'GitHub 星标治理',
+        // v0.4.21：删掉常驻「重新读取」（只重读本地库，和「刷新星标」混淆）；
+        // 只有加载失败时在错误条里给「重试」。
         actions: h('div', { className: 'w-actions' },
           vm && vm.undoable
             ? h(W.Button, { icon: 'undo', onClick: undo }, '撤销上一次改动')
-            : null,
-          h(W.Button, { icon: 'refresh', variant: 'primary', disabled: busy, onClick: load, title: '只重读本地库，不联网' }, busy ? '读取中…' : '重新读取')),
+            : null),
       }, banner, h(W.Tabs, { items: tabs, value: tab, onChange: setTab, label: '星策分区' }, content))
     }
 

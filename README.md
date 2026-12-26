@@ -42,7 +42,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
   撤销窗口 24 小时／审计保留 500 条／数据库备份只留最近 3 份是固定策略，只以「固定策略（只读）」文字披露，不给编辑框。破坏性动作（清库、删备份）**不出按钮**。
 
 ## 版本与 schema
-- 插件版本 `0.4.20`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v11**
+- 插件版本 `0.4.21`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v11**
   （v9：`owned_facts` 补 `forks_count/open_issues_count/license_spdx/homepage` + `panel_settings`；v10：`repo_facts.intent`；v11：`repo_facts.starred/unstared_at` 取消对账）。
 - 旧库升级：`python migrate.py status` → `up`（公开包根目录附 `migrate.py` + `dbpath.py`；工作区里也可跑 `D8 星策/migrate.py`；迁移前自动备份且只留最近 3 份）。
 - 备份与恢复：`python backup_db.py`（默认只留最近 3 份）；`python backup_db.py --restore <bak>` 恢复前比对备份 `schema_version` 与 `repo_facts.starred` 列，缺列或版本不符即拒恢复。
@@ -60,7 +60,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 ```bash
 node tests/gen-contract.mjs          # 改功能表后重新生成 contract.json
 node tests/feature-contract-check.mjs # 校验：前端符号在、后端路由两端在、测试文件在、json 未过期
-npm test                             # 全套 42 套件 / 61 项（dev + holdout，第一项就是契约核对）
+npm test                             # 全套 44 套件 / 63 项（dev + holdout，第一项就是契约核对）
 ```
 
 新增功能：先在 `FEATURE_CONTRACT` 登记（id / front / back / test），再写实现与测试。
@@ -84,7 +84,7 @@ npm test                             # 全套 42 套件 / 61 项（dev + holdout
 
 ## 测试
 ```bash
-npm test                        # 全套（42 套件 / 61 项，dev + holdout）
+npm test                        # 全套（44 套件 / 63 项，dev + holdout）
 node tests/run-all.mjs          # 同上（npm test 的实体）
 node tests/feature-contract-check.mjs   # 只核对功能契约（47 条，含 schema fixture 不漂移）
 node tests/theme-check.mjs              # 配色是否跟随皮肤（21 条）

@@ -1,6 +1,6 @@
 {
   "name": "dsh-star-curator",
-  "version": "0.4.20",
+  "version": "0.4.21",
   "description": "D8 星策：GitHub 星标收藏治理面板（分类 + 多标签 · 详情主从 · 价值级/评定就地改 · 批量与撤销 · 价值雷达 · 相对时间 · 数据与健康）。只读写本地库，零 GitHub 写。DeepSeek Harness 插件。",
   "type": "module",
   "main": "./lib/index.mjs",

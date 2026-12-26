@@ -205,10 +205,10 @@ async function main() {
 
   check('DEV：Client ID 含空格/超长一律拒（不留半截脏值）', () => {
     const db = mkDb()
-    setSettings(db, { githubOauthClientId: 'Iv1.ok' })
+    setSettings(db, { githubOauthClientId: 'Iv1.0123456789abcdef' })
     const bad1 = setSettings(db, { githubOauthClientId: 'Iv1. has space' })
     eq(bad1.ok, false)
-    eq(getSettings(db).githubOauthClientId, 'Iv1.ok', '拒收后不该被改掉')
+    eq(getSettings(db).githubOauthClientId, 'Iv1.0123456789abcdef', '拒收后不该被改掉')
     const bad2 = setSettings(db, { githubOauthClientId: 'x'.repeat(81) })
     eq(bad2.ok, false)
     db.close()
