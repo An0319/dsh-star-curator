@@ -128,6 +128,7 @@ window.__ModuleLoader__.load({
     .dshw .gs-tagfilter.gs-tagon{background:var(--w-selected);border-color:var(--w-accent);color:var(--w-accent);font-weight:600}
     .dshw .gs-tagsearch{font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--w-border);background:var(--w-bg);color:var(--w-text);width:170px;flex:0 0 auto}
     .dshw .gs-tagbar{flex-wrap:wrap;max-height:120px;overflow:auto}
+    .dshw .gs-tagbar-open{max-height:none}
     .dshw .gs-settle-panel{margin:8px 18px 0;padding:8px 10px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft)}
     .dshw .gs-settle-item{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;flex-wrap:wrap}
     .dshw .gs-settle-name{font:inherit;font-weight:600;background:none;border:0;color:var(--w-text);cursor:pointer;padding:0}
@@ -135,6 +136,10 @@ window.__ModuleLoader__.load({
     .dshw .gs-settle-ignore{font:inherit;font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--w-border);background:var(--w-bg);color:var(--w-text);cursor:pointer}
     .dshw .gs-growth-sum{font-size:12px;color:var(--w-muted);padding:4px 0 2px;line-height:1.6}
     .dshw .gs-tagn{font-size:11px;color:var(--w-muted);font-variant-numeric:tabular-nums}
+    /* v0.4.22 真机反馈：顶部动作合成一行（刷新星标不再独占一行）；标签太多默认收起，可展开/收起 */
+    .dshw .gs-actionbar{flex-wrap:wrap;align-items:center;gap:8px}
+    .dshw .gs-tagtoggle{font:inherit;font-size:12px;line-height:1.4;padding:2px 8px;border-radius:999px;border:1px dashed var(--w-border);background:transparent;color:var(--w-muted);cursor:pointer;white-space:nowrap}
+    .dshw .gs-tagtoggle:hover{color:var(--w-text);border-color:var(--w-accent)}
 .gs-catlabel{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .gs-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 12px}
 .gs-field{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--w-soft,var(--dsw-alias-bg-layer-1))}
@@ -1047,6 +1052,27 @@ function createWorkbenchUI(React) {
     const AI_TAG_BATCH_MIN = 1
     const AI_TAG_BATCH_MAX = 50
     const AI_TAG_VOCAB_MAX = 40
+    // v0.4.22：标签栏收起时默认显示的数量（按仓库数从多到少取前 N 个；已选中的始终露出）
+    const TAG_COLLAPSED = 12
+    // v0.4.22：标签栏显示哪些 chip —— 搜索时全量匹配；平时收起只取前 limit 个（已选中的强制露出）
+    function tagBarView(allTags, opts) {
+      var o = opts || {}
+      var q = String(o.q == null ? '' : o.q).trim().toLowerCase()
+      var sel = Array.isArray(o.selected) ? o.selected : []
+      var limit = Number(o.limit) > 0 ? Math.floor(Number(o.limit)) : TAG_COLLAPSED
+      var list = (Array.isArray(allTags) ? allTags : []).filter(function (t) { return t && typeof t.tag === 'string' && t.tag })
+      var chips = q
+        ? list.filter(function (t) { return String(t.tag).toLowerCase().indexOf(q) >= 0 })
+        : list
+      var canCollapse = !q && chips.length > limit
+      var shown = (canCollapse && !o.open)
+        ? chips.filter(function (t, i) { return i < limit || sel.indexOf(t.tag) >= 0 })
+        : chips
+      return {
+        chips: shown, total: chips.length, canCollapse: canCollapse,
+        toggle: canCollapse ? (o.open ? '收起标签' : ('展开全部 ' + chips.length + ' 个')) : null,
+      }
+    }
     function aiTagMode(id) {
       var hit = null
       AI_TAG_MODES.forEach(function (m) { if (m.id === id) hit = m })
@@ -1216,13 +1242,13 @@ function createWorkbenchUI(React) {
           })
         } catch (e) { rfSet({ busy: false, msg: '刷新失败：' + String((e && e.message) || e) }) }
       }
-      const refreshBar = h('div', { className: 'w-actions', style: { padding: '10px 18px 0' } },
-        h(W.Button, { disabled: rf.busy, onClick: doRefresh, title: '联网读取 GitHub 星标（只读 GET，不改 GitHub）' }, rf.busy ? '刷新中…' : '刷新星标'),
-        pendingCount > 0 ? h(W.Button, {
-          variant: 'ghost',
-          onClick: function () { setOnlyPending(!onlyPending) },
-        }, onlyPending ? '看全部' : ('只看待处理 ' + pendingCount)) : null,
-        rf.msg ? h('span', { className: (rf.degraded || /失败|缺 repo|重新授权/.test(rf.msg)) ? 'gs-err' : 'w-muted' }, rf.msg) : null)
+      // v0.4.22 真机反馈：刷新星标不再独占一行——和「该看一眼 / 没写用途」等入口合成同一行动作条（见 actionBar）
+      const refreshBtn = h(W.Button, { disabled: rf.busy, onClick: doRefresh, title: '联网读取 GitHub 星标（只读 GET，不改 GitHub）' }, rf.busy ? '刷新中…' : '刷新星标')
+      const refreshMsg = rf.msg ? h('span', { className: (rf.degraded || /失败|缺 repo|重新授权/.test(rf.msg)) ? 'gs-err' : 'w-muted' }, rf.msg) : null
+      const pendingBtn = pendingCount > 0 ? h(W.Button, {
+        variant: 'ghost',
+        onClick: function () { setOnlyPending(!onlyPending) },
+      }, onlyPending ? '看全部' : ('只看待处理 ' + pendingCount)) : null
       // D8-20-3：一句入口，点一下只看这些。不做排序强制、不做自动处置、不新增页签。
       const sv = React.useState(false), settleOnly = sv[0], setSettleOnly = sv[1]
       const ov = React.useState(false), organizeOnly = ov[0], setOrganizeOnly = ov[1]
@@ -1235,6 +1261,8 @@ function createWorkbenchUI(React) {
       const bvs = React.useState('工具'), bval = bvs[0], setBval = bvs[1]
       const tgs = React.useState([]), tagSel = tgs[0], setTagSel = tgs[1]
       const tqs = React.useState(''), tagQ = tqs[0], setTagQ = tqs[1]
+      // v0.4.22：标签默认收起（按数量取前 TAG_COLLAPSED 个），可展开/收起；搜索时自动全量显示
+      const tos = React.useState(false), tagOpen = tos[0], setTagOpen = tos[1]
       const listRef = React.useRef([]), allRef = React.useRef([])
       React.useEffect(function () {
         if (typeof window === 'undefined' || !window.addEventListener) return undefined
@@ -1275,23 +1303,29 @@ function createWorkbenchUI(React) {
       const settleHint = settle && settle.summary ? (settle.summary.hint || '') : ''
       const org = (settle && settle.organize) || { total: 0, ids: [] }
       const orgSet = (org.ids || []).reduce(function (m, id) { m[id] = true; return m }, {})
-      const settleBar = settle && (settle.total > 0 || settleHint || org.total > 0)
-        ? h('div', { className: 'w-actions', style: { padding: '8px 18px 0' } },
-            settle.total > 0
-              ? h(W.Button, {
-                  variant: settleOnly ? 'primary' : 'ghost',
-                  onClick: function () { setSettleOnly(!settleOnly); setOrganizeOnly(false) },
-                }, (settleOnly ? '取消筛选：' : '') + '该看一眼 ' + settle.total + ' 个')
-              : null,
-            org.total > 0
-              ? h(W.Button, {
-                  variant: organizeOnly ? 'primary' : 'ghost',
-                  title: '不主动催；只是给你一个入口，主动点才列',
-                  onClick: function () { setOrganizeOnly(!organizeOnly); setSettleOnly(false) },
-                }, (organizeOnly ? '取消整理：' : '') + '整理用途 ' + org.total + ' 个')
-              : null,
-            h('span', { className: 'w-muted' }, settleHint || (settle.summary && settle.summary.text) || ''))
-        : null
+      // v0.4.22 真机反馈：顶部只留一条动作行——刷新星标、只看待处理、该看一眼、没写用途、刷新结果同排；
+      // v0.4.22 改名：按钮叫「没写用途」（点一下只看还没写「打算用来做什么」的仓，不主动催）。
+      const actionBar = h('div', { className: 'w-actions gs-actionbar', style: { padding: '8px 18px 0' } },
+        refreshBtn,
+        pendingBtn,
+        settle && settle.total > 0
+          ? h(W.Button, {
+              variant: settleOnly ? 'primary' : 'ghost',
+              title: '只看最近有新变化的仓库：被作者归档、或比上次快照明显掉星（不按天数催）',
+              onClick: function () { setSettleOnly(!settleOnly); setOrganizeOnly(false) },
+            }, (settleOnly ? '取消筛选：' : '') + '该看一眼 ' + settle.total + ' 个')
+          : null,
+        org.total > 0
+          ? h(W.Button, {
+              variant: organizeOnly ? 'primary' : 'ghost',
+              title: '点一下只看还没写「打算用来做什么」的仓库；不主动催，只在你自己点的时候列',
+              onClick: function () { setOrganizeOnly(!organizeOnly); setSettleOnly(false) },
+            }, (organizeOnly ? '取消筛选：' : '') + '没写用途 ' + org.total + ' 个')
+          : null,
+        (settleHint || (settle && settle.summary && settle.summary.text))
+          ? h('span', { className: 'w-muted' }, settleHint || settle.summary.text)
+          : null,
+        refreshMsg)
       const settlePanel = settleOnly && settleItems.length
         ? h('div', { className: 'gs-settle-panel' }, settleItems.map(function (it) {
             return h('div', { key: it.repo_id, className: 'gs-settle-item' },
@@ -1310,7 +1344,7 @@ function createWorkbenchUI(React) {
       // 空库时也得能点刷新——否则新用户第一颗星都进不来（原来这里只教他去跑 Python 脚本）
       if (!groups.length) {
         return h('div', { className: 'w-tabs-layout gs-stars' },
-          refreshBar,
+          actionBar,
           h(W.Empty, { title: '暂无星标数据', icon: 'star', children: '点上面「刷新星标」把 GitHub 上的星标拉进来（登录后私有仓收藏也会一起进来）' }))
       }
       const all = []
@@ -1480,12 +1514,16 @@ function createWorkbenchUI(React) {
         }, '待确认 ', h('b', null, String(stat.pending))),
         h('span', { title: '至少带一个标签的仓库数' }, '已打标签 ', h('b', null, String(stat.tagged)), ' / ' + all.length),
         h('span', { title: '「升温」= 在涨的仓里按涨幅排名取前 ' + ((vm && vm.settings && vm.settings.hotPct) || 10) + '%（至少 1 个、最多 20 个；行内 ↑N 是实际新增星数；周/月/季看页顶涨幅榜）' }, '升温 ', h('b', null, String(stat.hot))))
-      // v0.4.21 T01（原 M10）：标签全量可搜（不再只露前 12 个）+ 多选同时满足（AND）
+      // v0.4.21 T01（原 M10）：标签全量可搜 + 多选同时满足（AND）
+      // v0.4.22 真机反馈：默认收起（按仓库数取前 TAG_COLLAPSED 个），可一键展开/收起；
+      // 搜标签时自动显示全部匹配；已选中的标签在收起状态下始终露出，不会"选了却看不见"。
       const allTags = (vm && vm.tagIndex) || []
-      const tagQn = String(tagQ || '').trim().toLowerCase()
-      const tagChips = tagQn ? allTags.filter(function (t) { return String(t.tag).toLowerCase().indexOf(tagQn) >= 0 }) : allTags
+      const tagView = tagBarView(allTags, { q: tagQ, selected: tagSel, open: tagOpen })
+      const tagChips = tagView.chips
+      const canCollapse = tagView.canCollapse
+      const tagChipsShown = tagChips
       const tagBar = allTags.length
-        ? h('div', { className: 'w-toolbar gs-tagbar' },
+        ? h('div', { className: 'w-toolbar gs-tagbar' + (tagOpen ? ' gs-tagbar-open' : '') },
             h('span', { className: 'w-muted' }, '标签'),
             h('input', {
               className: 'gs-tagsearch', type: 'search', value: tagQ,
@@ -1498,7 +1536,7 @@ function createWorkbenchUI(React) {
             }, '全部'),
             tagSel.length > 1 ? h('span', { className: 'w-muted' }, '同时满足 ' + tagSel.length + ' 个（AND）') : null,
             tagChips.length
-              ? tagChips.map(function (t) {
+              ? tagChipsShown.map(function (t) {
                   const on = tagSel.indexOf(t.tag) >= 0
                   return h('button', {
                     key: t.tag, type: 'button',
@@ -1507,7 +1545,15 @@ function createWorkbenchUI(React) {
                     onClick: function () { setTagSel(on ? tagSel.filter(function (x) { return x !== t.tag }) : tagSel.concat([t.tag])) },
                   }, t.tag, h('span', { className: 'gs-tagn' }, String(t.count)))
                 })
-              : h('span', { className: 'w-muted' }, '没有匹配的标签'))
+              : h('span', { className: 'w-muted' }, '没有匹配的标签'),
+            canCollapse
+              ? h('button', {
+                  type: 'button', className: 'gs-tagtoggle',
+                  'aria-expanded': !!tagOpen,
+                  title: tagOpen ? '收起标签，只留常用的前 ' + TAG_COLLAPSED + ' 个' : '展开全部 ' + tagView.total + ' 个标签',
+                  onClick: function () { setTagOpen(!tagOpen) },
+                }, tagView.toggle)
+              : null)
         : null
       const batchBar = mode
         ? h('div', { className: 'w-toolbar gs-batchbar' },
@@ -1562,8 +1608,7 @@ function createWorkbenchUI(React) {
         shownCount: shown.length,
       }) : null
       return h('div', { className: 'w-tabs-layout gs-stars' },
-        refreshBar,
-        settleBar,
+        actionBar,
         settlePanel,
         growthBoard,
         toolbar,
@@ -2185,11 +2230,16 @@ function createWorkbenchUI(React) {
         h('p', { className: 'w-muted' }, '面板不会执行 git 命令；命令块复制到终端后由你自己回车。'))
       // ── 「说明」：一屏说清「什么东西、什么时候用」，不写长段落
       const helpItems = [
+        ['上面的数字', 'schema 版本＝本地库结构版本（现在是 v13）；星标数＝收藏总数；自有仓库数＝你自己名下的仓；标签＝种类 / 条数；审计行数＝改动记录（不自动删；界面显示最近 500 条，撤销窗口 24 小时）；库体积＝本地数据库文件大小；备份＝自动留的最近 3 份（含最新那份的时间）。'],
+        ['上次同步', '「上次完整拉取」＝最近一次成功把 GitHub 星标完整拉下来的时间（UTC）。刷新失败、或只拉到公开部分时，这个时间不会变；想让它变新，点收藏页的【刷新星标】。'],
+        ['可调项', '【「升温」取涨幅前百分之几】＝在涨的仓里按涨幅取前 N% 标成「升温」（默认 10，至少 1 个最多 20 个）；【星标涨幅记录 / 自有仓库涨幅记录】＝开关，默认关，打开后才按天记快照、算周 / 月 / 季涨幅；【OAuth App Client ID】＝默认用内置公共客户端（不是密钥）；只有想换自己注册的 OAuth App 才点「修改」，格式不对会拒存，填坏了登录会自动回退内置。'],
+        ['固定策略（只读）', '备份只留最近 3 份；单条改动 24 小时内可撤销；审计记录不自动删（界面只显示最近 500 条）。这些不给编辑框，只是告诉你现在的规矩。'],
         ['登录（主路）', '点【用 GitHub 登录】→ 授权一次 → 一直能用。重启 DSH、更新插件、关机再开都不用再登。'],
         ['什么时候才要再登', '① 点了【清除令牌】 ② 删了或重置了 secret.vault ③ GitHub 那边撤了授权 ④ 换一台电脑。除此之外不用管它。'],
         ['口令上锁', '怕 ~/.dsh 被拷走、被别的账户看到时开。开了令牌只存密文；勾「记住口令」＝重启自动解锁，不勾＝每次启动输一次。已启用但上锁不是退出登录；不想再用口令时点【停用上锁】，令牌退回明文凭据并忘掉记住的口令。'],
         ['忘了口令', '【忘记口令？重置保险箱】连点两次：旧密文改名备份留在原地，然后重新登录一次即可。'],
         ['细粒度令牌', '不想给「能看所有仓」的宽权限时用：自己造 PAT，只勾 Metadata（只读）+ Contents（只读），90 天到期换一把。'],
+        ['上传体检', '选一个本地目录，先只读扫描：密钥、大文件、.gitignore 缺口会先列出来；面板只出命令，不执行 git，push 由你自己在终端敲。'],
         ['平时别动进阶块', '默认主路就够用；两个进阶块是给「担心文件被拷」或「要自己控权限」的人准备的。'],
       ]
       const helpBlock = h('details', { className: 'gs-adv gs-help' },
@@ -2583,7 +2633,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
     })
     return module.exports
   },

@@ -55,6 +55,7 @@ const SUITES = [
   ['d8-31-import-check', false],
   ['d8-32-verdict-check', false],
   ['d8-33-ai-tag-check', false],
+  ['d8-34-ui-feedback-check', false],
   ['d8-19-copy-check', false],
 ]
 
