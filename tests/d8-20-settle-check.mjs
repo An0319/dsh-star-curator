@@ -1,18 +1,16 @@
 /**
- * D8-20-3 验收：「该看一眼」沉降队列（只筛不判、只读不动）
+ * D8-20-3 验收：「该看一眼」v2（事件驱动：不设到期、不按天数催）
  *   node tests/d8-20-settle-check.mjs [--holdout] [--json]
  *
- * 背景（真实数字）：库里 129 条复核状态全是 pending，一条没动过；备注 129/129 全是
- * 「做什么：…」这种 AI 模板句。人面对 129 条一条都不碰，筛成十几条才会真去看。
- * 这一格只做「把人不会主动想起来的那些，按理由捞出来」，不做任何自动处置。
+ * v2（2026-12-26 20:22 维护者质问后重做）：
+ *   · 信号只有两个客观事实：archived（仓库被归档）、dropped（比上次快照明显掉星）
+ *   · 没有 90 天轮转、没有「没写用途」主动催（只统计在 organize，用户主动点「整理用途」才列）
+ *   · 「忽略这次」按原因静音：同一原因不再提，出现新原因仍提醒
  */
-import { DatabaseSync } from 'node:sqlite'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { tmpdir } from 'node:os'
-import { schemaSql } from './paths.mjs'
-import { computeSettle, STALE_DAYS, LIB_GRACE_DAYS, templateNote } from '../lib/settle.mjs'
+import { computeSettle, MAX_ITEMS, DROP_MIN, DROP_PCT, templateNote } from '../lib/settle.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const holdout = process.argv.includes('--holdout')
@@ -27,7 +25,7 @@ function ok(v, l) { if (!v) throw new Error(l || '断言失败') }
 const NOW = '2026-12-24T00:00:00Z'
 function days(n) { return new Date(Date.parse(NOW) - n * 86400000).toISOString().replace(/\.\d{3}Z$/, 'Z') }
 
-/** 造一条 fact：默认"沉默仓"——没有意图、备注是模板句 */
+/** 造一条 fact：默认普通仓（未归档、无意图、模板备注） */
 function fact(id, extra) {
   return Object.assign({
     repo_id: id,
@@ -35,10 +33,15 @@ function fact(id, extra) {
     category: '工具',
     user_note: '做什么：一个测试仓库',
     intent: null,
-    note_updated_at: null,
+    archived: 0,
+    pushed_at: days(30),
     created_at: days(200),
     status: 'pending',
   }, extra || {})
+}
+/** 两层快照：from → to */
+function snaps(from, to) {
+  return [{ taken_at: days(10), stars: from }, { taken_at: days(1), stars: to }]
 }
 
 function main() {
@@ -47,7 +50,7 @@ function main() {
     ok(templateNote('做什么：一个测试仓库'))
     ok(templateNote('  做什么: 冒号半角也算'))
   })
-  check('模板句「是什么：…」也被识别（真库 129 条全是这个前缀）', () => {
+  check('模板句「是什么：…」也被识别', () => {
     ok(templateNote('是什么：Python 界的经典'))
     ok(templateNote('是什么:半角冒号'))
   })
@@ -57,109 +60,147 @@ function main() {
     ok(!templateNote(null))
   })
 
-  // —— B. 无意图（腿 A：收藏了但从没想过干什么）
-  check('意图为空 + 模板备注 → 记「无意图」', () => {
-    const r = computeSettle({ facts: [fact(1)], auditLast: {}, nowIso: NOW })
-    eq(r.groups.noIntent.length, 1)
-    eq(r.groups.noIntent[0].reasons[0], 'no_intent')
-  })
-  check('写了意图 → 不进无意图组', () => {
-    const r = computeSettle({ facts: [fact(1, { intent: '用在检索层' })], auditLast: {}, nowIso: NOW })
-    eq(r.groups.noIntent.length, 0)
-  })
-  check('自己写过备注（非模板）→ 不算无意图（他已经想过）', () => {
-    const r = computeSettle({ facts: [fact(1, { user_note: '我要拿它做检索层' })], auditLast: {}, nowIso: NOW })
-    eq(r.groups.noIntent.length, 0)
-  })
-  check('刚确认/保留过（90 天内）不会立刻回来（冷却期）', () => {
-    const r = computeSettle({ facts: [fact(1, { status: 'confirmed', intent: 'x' }), fact(2, { status: 'kept', intent: 'x' })], auditLast: { 1: days(10), 2: days(10) }, nowIso: NOW })
-    eq(r.groups.stale.length, 0)
-  })
-  check('已确认但 90 天没碰 → 按陈旧回来（v0.4.21 B2：确认≠永久免打扰）', () => {
-    const r = computeSettle({ facts: [fact(1, { status: 'confirmed', intent: 'x' })], auditLast: { 1: days(STALE_DAYS + 5) }, nowIso: NOW })
-    eq(r.groups.stale.length, 1)
-  })
-
-  // —— C. 陈旧（腿 B：很久没碰过）
-  check('错过人工改动 ≥ ' + STALE_DAYS + ' 天 → 记「陈旧」', () => {
-    const r = computeSettle({ facts: [fact(1, { intent: 'x' })], auditLast: { 1: days(STALE_DAYS + 5) }, nowIso: NOW })
-    eq(r.groups.stale.length, 1)
-  })
-  check('刚碰过 → 不陈旧', () => {
-    const r = computeSettle({ facts: [fact(1, { intent: 'x' })], auditLast: { 1: days(3) }, nowIso: NOW })
-    eq(r.groups.stale.length, 0)
-  })
-  check('没审计记录时按入库时间算（且留 ' + LIB_GRACE_DAYS + ' 天宽限）', () => {
-    const young = computeSettle({ facts: [fact(1, { intent: 'x', created_at: days(LIB_GRACE_DAYS - 10) })], auditLast: {}, nowIso: NOW })
-    eq(young.groups.stale.length, 0, '库龄不足却判陈旧（刚整理完就催，是噪音）')
-    const old = computeSettle({ facts: [fact(2, { intent: 'x', created_at: days(STALE_DAYS + 30) })], auditLast: {}, nowIso: NOW })
-    eq(old.groups.stale.length, 1)
-  })
-
-  // —— D. 汇总口径
-  check('summary 给出总数与两条腿的分项', () => {
-    const r = computeSettle({
-      // 1、2 是刚入库的沉默仓（只该进"无意图"）；3 是 400 天没碰的老仓（只该进"陈旧"）
-      facts: [fact(1, { created_at: days(10) }), fact(2, { created_at: days(10) }), fact(3, { intent: 'x', created_at: days(10) })],
-      auditLast: { 3: days(400) },
-      nowIso: NOW,
-    })
-    eq(r.total, 3)
-    eq(r.summary.noIntent, 2)
-    eq(r.summary.stale, 1)
-    ok(String(r.summary.text).includes('3'), 'summary 文本缺总数：' + r.summary.text)
-  })
-  check('一条仓只会出现一次（两条腿取并集去重）', () => {
-    const r = computeSettle({ facts: [fact(1, { intent: null, created_at: days(400) })], auditLast: {}, nowIso: NOW })
+  // —— B. 事件信号：archived
+  check('仓库被归档（archived=1）→ 记「已归档」', () => {
+    const r = computeSettle({ facts: [fact(1, { archived: 1 })], snapsByRepo: {}, nowIso: NOW })
     eq(r.total, 1)
-    ok(r.items[0].reasons.length >= 2, '并集没合并理由：' + JSON.stringify(r.items[0].reasons))
+    eq(r.items[0].reasons[0], 'archived')
+    ok(/归档 1/.test(r.summary.text), r.summary.text)
   })
-  check('整库都没写用途时不当清单用（降级为提示）', () => {
-    const facts = []
-    for (let i = 1; i <= 12; i++) facts.push(fact(i, { created_at: days(10) }))
-    const r = computeSettle({ facts: facts, auditLast: {}, nowIso: NOW })
-    eq(r.total, 0, '12 条全无意图被当成 12 条候选，等于没筛')
-    ok(r.summary.hint && String(r.summary.hint).includes('12/12'), '没有全库提示：' + JSON.stringify(r.summary.hint))
+  check('未归档 → 不进清单（没有任何到期催办）', () => {
+    const r = computeSettle({ facts: [fact(1)], snapsByRepo: {}, nowIso: NOW })
+    eq(r.total, 0)
+    ok(/没有需要看的/.test(r.summary.text), r.summary.text)
   })
-  check('少数没写用途时照常列出来（有区分力才算候选）', () => {
+
+  // —— C. 事件信号：dropped（明显掉星才算）
+  check('明显掉星（100 → 90）→ 记「掉星」并写清颗数', () => {
+    const r = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: snaps(100, 90) }, nowIso: NOW })
+    eq(r.total, 1)
+    eq(r.items[0].reasons[0], 'dropped')
+    ok(/掉星 10 颗/.test(r.items[0].detail[0]), r.items[0].detail[0])
+  })
+  check('只掉 1 星不算（100 → 99）——避免噪音', () => {
+    const r = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: snaps(100, 99) }, nowIso: NOW })
+    eq(r.total, 0)
+  })
+  check('小仓掉 2 星（10 → 8）算（≥ max(' + DROP_MIN + ', 10×' + DROP_PCT + ')）', () => {
+    const r = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: snaps(10, 8) }, nowIso: NOW })
+    eq(r.total, 1)
+  })
+  check('大仓掉 1%（10000 → 9900）才算，掉 50 不算', () => {
+    const a = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: snaps(10000, 9950) }, nowIso: NOW })
+    const b = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: snaps(10000, 9900) }, nowIso: NOW })
+    eq(a.total, 0)
+    eq(b.total, 1)
+  })
+  check('只有一层快照 / 没快照 → 掉星静默（没有基线不下结论）', () => {
+    const one = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: [{ taken_at: days(1), stars: 50 }] }, nowIso: NOW })
+    eq(one.total, 0)
+    const none = computeSettle({ facts: [fact(1)], snapsByRepo: {}, nowIso: NOW })
+    eq(none.total, 0)
+  })
+
+  // —— D. 不设到期：确认/保留/很久没碰 都不再轮转（v1 的周期性债务已废）
+  check('已确认 + 400 天没碰 + 无客观变化 → 不回来（没有 90 天轮转）', () => {
+    const r = computeSettle({ facts: [fact(1, { status: 'confirmed', intent: 'x' })], snapsByRepo: {}, nowIso: NOW })
+    eq(r.total, 0)
+  })
+  check('已确认但仓库被归档 → 照样提（事实不能被确认盖掉）', () => {
+    const r = computeSettle({ facts: [fact(1, { status: 'confirmed', archived: 1 })], snapsByRepo: {}, nowIso: NOW })
+    eq(r.total, 1)
+  })
+  check('长期停更（pushed_at 2019 年）不再单独当提醒信号（固定组评审：砍）', () => {
+    const r = computeSettle({ facts: [fact(1, { pushed_at: '2019-01-01T00:00:00Z' })], snapsByRepo: {}, nowIso: NOW })
+    eq(r.total, 0)
+  })
+
+  // —— E. 「没写用途」不主动催，只进 organize
+  check('没写用途只统计在 organize，不进清单、不进 total', () => {
+    const r = computeSettle({ facts: [fact(1), fact(2, { intent: '用在检索层' })], snapsByRepo: {}, nowIso: NOW })
+    eq(r.total, 0)
+    eq(r.organize.total, 1)
+    eq(JSON.stringify(r.organize.ids), JSON.stringify([1]))
+  })
+  check('写了意图 → 不在 organize', () => {
+    const r = computeSettle({ facts: [fact(1, { intent: '用在检索层' })], snapsByRepo: {}, nowIso: NOW })
+    eq(r.organize.total, 0)
+  })
+  check('自己写过备注（非模板）→ 不算没写用途', () => {
+    const r = computeSettle({ facts: [fact(1, { user_note: '我要拿它做检索层' })], snapsByRepo: {}, nowIso: NOW })
+    eq(r.organize.total, 0)
+  })
+
+  // —— F. 「忽略这次」按原因静音：同原因不再提，新原因仍提醒
+  check('忽略了 archived → 归档原因不再提', () => {
+    const r = computeSettle({ facts: [fact(1, { archived: 1 })], snapsByRepo: {}, muted: { 1: 'archived' }, nowIso: NOW })
+    eq(r.total, 0)
+  })
+  check('忽略了 archived，后来又掉星 → 仍提醒（只显示新原因 dropped）', () => {
+    const r = computeSettle({ facts: [fact(1, { archived: 1 })], snapsByRepo: { 1: snaps(100, 80) }, muted: { 1: 'archived' }, nowIso: NOW })
+    eq(r.total, 1)
+    eq(JSON.stringify(r.items[0].reasons), JSON.stringify(['dropped']))
+  })
+  check('muted 传数组（整仓静音）→ 不出现', () => {
+    const r = computeSettle({ facts: [fact(1, { archived: 1 })], snapsByRepo: {}, muted: [1], nowIso: NOW })
+    eq(r.total, 0)
+    eq(r.summary.muted, 1)
+  })
+
+  // —— G. 封顶与排序
+  check('封顶 ' + MAX_ITEMS + ' 条：25 个归档仓 → total 25 / items 20 / ids 20 / truncated', () => {
     const facts = []
-    for (let i = 1; i <= 12; i++) facts.push(fact(i, { created_at: days(10), intent: i <= 9 ? '已想好用途' : null }))
-    const r = computeSettle({ facts: facts, auditLast: {}, nowIso: NOW })
-    eq(r.total, 3)
-    eq(r.summary.hint, null)
+    for (let i = 1; i <= 25; i++) facts.push(fact(i, { archived: 1 }))
+    const r = computeSettle({ facts, snapsByRepo: {}, nowIso: NOW })
+    eq(r.total, 25)
+    eq(r.items.length, MAX_ITEMS)
+    eq(r.ids.length, MAX_ITEMS)
+    eq(r.truncated, true)
+  })
+  check('排序：归档在掉星之前；同级按 repo_id 升序（稳定）', () => {
+    const facts = [fact(5, { archived: 1 }), fact(2, { archived: 1 }), fact(9)]
+    const r = computeSettle({ facts, snapsByRepo: { 9: snaps(100, 50) }, nowIso: NOW })
+    eq(JSON.stringify(r.items.map((x) => x.repo_id)), JSON.stringify([2, 5, 9]))
   })
   check('空库不炸', () => {
-    const r = computeSettle({ facts: [], auditLast: {}, nowIso: NOW })
+    const r = computeSettle({ facts: [], snapsByRepo: {}, nowIso: NOW })
     eq(r.total, 0)
     eq(r.items.length, 0)
   })
 
-  // —— E. 接线（只读，且不新增页签）
-  check('宿主 /list 返回 settle 段', () => {
+  // —— H. 接线（只读，且不新增页签）
+  check('宿主 /list 返回 settle 段（事件驱动接线）', () => {
     const src = readFileSync(join(HERE, '..', 'lib', 'index.mjs'), 'utf8')
     ok(src.includes('computeSettle'), 'index 没接 computeSettle')
-    // 返回体是 Object.assign(vm, { ... settle })，因此查"赋了 settle 且在返回体里"
-    ok(src.includes('settle = computeSettle'), 'index 里没算 settle')
+    ok(src.includes('snapsByRepo'), 'index 没传快照（掉星信号会失效）')
+    ok(src.includes("op IN ('mute','unmute')"), 'index 没读静音审计')
+    ok(src.includes('/dsh-star-curator/settle/mute'), 'index 缺静音路由')
     ok(/\bsettle,\s*\n?\s*\}\)/.test(src) || src.includes('settle,') && src.includes('pendingAt'), 'list 返回里没有 settle 字段')
   })
-  check('前端有「该看一眼」入口（不新增页签）', () => {
+  check('前端有「该看一眼」「整理用途」「忽略这次」入口（不新增页签）', () => {
     const src = readFileSync(join(HERE, '..', 'client.js'), 'utf8')
     ok(src.includes('该看一眼'), '前端缺入口文案')
+    ok(src.includes('整理用途 '), '前端缺「整理用途」入口')
+    ok(src.includes('忽略这次'), '前端缺「忽略这次」按钮')
   })
 
-  // —— F. holdout：时间边界
+  // —— I. holdout：边界
   if (holdout) {
-    check('HO：正好 ' + STALE_DAYS + ' 天算陈旧（边界含等号）', () => {
-      const r = computeSettle({ facts: [fact(1, { intent: 'x' })], auditLast: { 1: days(STALE_DAYS) }, nowIso: NOW })
-      eq(r.groups.stale.length, 1)
+    check('HO：掉星正好等于门槛（10 → 8，门槛 2）算', () => {
+      const r = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: snaps(10, 8) }, nowIso: NOW })
+      eq(r.total, 1)
     })
-    check('HO：未来时间戳（时钟漂移）不算陈旧也不炸', () => {
-      const r = computeSettle({ facts: [fact(1, { intent: 'x' })], auditLast: { 1: '2030-01-01T00:00:00Z' }, nowIso: NOW })
-      eq(r.groups.stale.length, 0)
+    check('HO：快照乱序传入也能取到最近两层', () => {
+      const r = computeSettle({ facts: [fact(1)], snapsByRepo: { 1: [{ taken_at: days(1), stars: 80 }, { taken_at: days(10), stars: 100 }] }, nowIso: NOW })
+      eq(r.total, 1)
     })
-    check('HO：坏时间字符串不炸', () => {
-      const r = computeSettle({ facts: [fact(1, { intent: 'x', created_at: 'not-a-date' })], auditLast: { 1: 'also-bad' }, nowIso: NOW })
+    check('HO：坏时间字符串 / 缺字段不炸', () => {
+      const r = computeSettle({ facts: [fact(1, { archived: null, pushed_at: 'not-a-date' })], snapsByRepo: { 1: [{ taken_at: 'bad', stars: 1 }, { taken_at: 'also-bad', stars: 2 }] }, nowIso: NOW })
       ok(r.total >= 0)
+    })
+    check('HO：muted 为逗号串多原因时逐个过滤', () => {
+      const r = computeSettle({ facts: [fact(1, { archived: 1 })], snapsByRepo: { 1: snaps(100, 10) }, muted: { 1: 'archived,dropped' }, nowIso: NOW })
+      eq(r.total, 0)
     })
   }
 
@@ -168,7 +209,7 @@ function main() {
   if (jsonOut) console.log(JSON.stringify({ total: store.length, passed, failed: failed.length, store }, null, 2))
   else {
     for (const x of store) console.log((x.ok ? '  ok   ' : '  FAIL ') + x.name + (x.ok ? '' : ' → ' + x.error))
-    console.log('\n== D8-20-3 该看一眼 · ' + (holdout ? 'HOLDOUT ' : 'DEV ') + passed + '/' + store.length + ' 通过 ==')
+    console.log('\n== D8-20-3 该看一眼 v2 · ' + (holdout ? 'HOLDOUT ' : 'DEV ') + passed + '/' + store.length + ' 通过 ==')
     if (failed.length) console.log('失败项：\n' + failed.map((f) => ' - ' + f.name + ' → ' + f.error).join('\n'))
   }
   process.exit(failed.length ? 1 : 0)

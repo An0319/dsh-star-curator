@@ -69,7 +69,7 @@ if (!holdout) {
 
   // ── 2. 健康计数自证（库体积/备份/标签/审计都给得出来）──
   ok(a.health && typeof a.health.dbBytes === 'number' && a.health.dbBytes > 0, 'health.dbBytes > 0')
-  ok(a.health.schema === 12, 'health.schema 12（v0.4.21 涨幅/热度）')
+  ok(a.health.schema === 13, 'health.schema 13（v0.4.21 该一眼 v2 archived）')
   ok(a.health.repos === 1, 'health.repos counts repo_facts')
   ok(a.health.owned === 1, 'health.owned counts owned_facts')
   ok(a.health.backups && typeof a.health.backups.count === 'number', 'health.backups.count number')

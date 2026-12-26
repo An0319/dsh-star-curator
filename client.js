@@ -127,6 +127,12 @@ window.__ModuleLoader__.load({
     .dshw .gs-tagfilter.gs-tagon{background:var(--w-selected);border-color:var(--w-accent);color:var(--w-accent);font-weight:600}
     .dshw .gs-tagsearch{font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--w-border);background:var(--w-bg);color:var(--w-text);width:170px;flex:0 0 auto}
     .dshw .gs-tagbar{flex-wrap:wrap;max-height:120px;overflow:auto}
+    .dshw .gs-settle-panel{margin:8px 18px 0;padding:8px 10px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft)}
+    .dshw .gs-settle-item{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;flex-wrap:wrap}
+    .dshw .gs-settle-name{font:inherit;font-weight:600;background:none;border:0;color:var(--w-text);cursor:pointer;padding:0}
+    .dshw .gs-settle-why{color:var(--w-muted);flex:1 1 auto}
+    .dshw .gs-settle-ignore{font:inherit;font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--w-border);background:var(--w-bg);color:var(--w-text);cursor:pointer}
+    .dshw .gs-growth-sum{font-size:12px;color:var(--w-muted);padding:4px 0 2px;line-height:1.6}
     .dshw .gs-tagn{font-size:11px;color:var(--w-muted);font-variant-numeric:tabular-nums}
 .gs-catlabel{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .gs-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 12px}
@@ -911,6 +917,15 @@ function createWorkbenchUI(React) {
       const any = (g.board[7] || []).length || (g.board[30] || []).length || (g.board[90] || []).length
       if (!any) return null
       const rows = g.board[win] || []
+      const sm = (g.summary && g.summary[win]) || null
+      const smLine = sm && sm.repos
+        ? h('div', { className: 'gs-growth-sum' },
+            '在涨 ' + sm.rising + ' · 持平 ' + sm.flat + ' · 掉星 ' + sm.falling
+            + '（' + sm.repos + ' 个有数据' + (sm.estCount ? '，其中 ' + sm.estCount + ' 个是 ≈ 估算' : '') + '）'
+            + ' ｜ 合计 ' + (sm.totalDelta > 0 ? '+' : '') + sm.totalDelta + ' 星'
+            + (sm.median != null ? ' ｜ 中位 ' + (sm.median > 0 ? '+' : '') + sm.median : '')
+            + (sm.threshold != null ? ' ｜ 升温门槛 ≥ +' + sm.threshold + ' 星（在涨仓里取前 ' + (sm.hotPct || 10) + '%）' : ''))
+        : null
       return h('div', { className: 'gs-growthboard' },
         h('div', { className: 'gs-growth-head' },
           h('span', { className: 'gs-growth-title' }, props.title || '涨幅榜'),
@@ -922,6 +937,7 @@ function createWorkbenchUI(React) {
               onClick: function () { setWin(x[0]) },
             }, x[1])
           })),
+        smLine,
         rows.length
           ? h('div', { className: 'gs-growth-list' }, rows.map(function (r, i) {
               return h('button', {
@@ -1055,6 +1071,7 @@ function createWorkbenchUI(React) {
         rf.msg ? h('span', { className: (rf.degraded || /失败|缺 repo|重新授权/.test(rf.msg)) ? 'gs-err' : 'w-muted' }, rf.msg) : null)
       // D8-20-3：一句入口，点一下只看这些。不做排序强制、不做自动处置、不新增页签。
       const sv = React.useState(false), settleOnly = sv[0], setSettleOnly = sv[1]
+      const ov = React.useState(false), organizeOnly = ov[0], setOrganizeOnly = ov[1]
       const cs = React.useState(''), cat = cs[0], setCat = cs[1]
       const ss = React.useState('cat'), sortBy = ss[0], setSort = ss[1]
       const xs = React.useState(null), selId = xs[0], setSel = xs[1]
@@ -1100,16 +1117,41 @@ function createWorkbenchUI(React) {
       const settle = (vm && vm.settle) || null
       const settleIds = settle && Array.isArray(settle.ids) ? settle.ids : []
       const settleSet = settleIds.reduce(function (m, id) { m[id] = true; return m }, {})
+      const settleItems = settle && Array.isArray(settle.items) ? settle.items : []
       const settleHint = settle && settle.summary ? (settle.summary.hint || '') : ''
-      const settleBar = settle && (settle.total > 0 || settleHint)
+      const org = (settle && settle.organize) || { total: 0, ids: [] }
+      const orgSet = (org.ids || []).reduce(function (m, id) { m[id] = true; return m }, {})
+      const settleBar = settle && (settle.total > 0 || settleHint || org.total > 0)
         ? h('div', { className: 'w-actions', style: { padding: '8px 18px 0' } },
             settle.total > 0
               ? h(W.Button, {
                   variant: settleOnly ? 'primary' : 'ghost',
-                  onClick: function () { setSettleOnly(!settleOnly) },
+                  onClick: function () { setSettleOnly(!settleOnly); setOrganizeOnly(false) },
                 }, (settleOnly ? '取消筛选：' : '') + '该看一眼 ' + settle.total + ' 个')
               : null,
+            org.total > 0
+              ? h(W.Button, {
+                  variant: organizeOnly ? 'primary' : 'ghost',
+                  title: '不主动催；只是给你一个入口，主动点才列',
+                  onClick: function () { setOrganizeOnly(!organizeOnly); setSettleOnly(false) },
+                }, (organizeOnly ? '取消整理：' : '') + '整理用途 ' + org.total + ' 个')
+              : null,
             h('span', { className: 'w-muted' }, settleHint || (settle.summary && settle.summary.text) || ''))
+        : null
+      const settlePanel = settleOnly && settleItems.length
+        ? h('div', { className: 'gs-settle-panel' }, settleItems.map(function (it) {
+            return h('div', { key: it.repo_id, className: 'gs-settle-item' },
+              h('button', {
+                type: 'button', className: 'gs-settle-name',
+                onClick: function () { setSel(it.repo_id) },
+              }, it.full_name || ('#' + it.repo_id)),
+              h('span', { className: 'gs-settle-why' }, (it.detail || []).join('；')),
+              h('button', {
+                type: 'button', className: 'gs-settle-ignore',
+                title: '忽略这次的变化；有新变化仍会提醒',
+                onClick: function () { if (typeof props.onSettleIgnore === 'function') props.onSettleIgnore(it.repo_id, it.reasons || []) },
+              }, '忽略这次'))
+          }))
         : null
       // 空库时也得能点刷新——否则新用户第一颗星都进不来（原来这里只教他去跑 Python 脚本）
       if (!groups.length) {
@@ -1128,6 +1170,7 @@ function createWorkbenchUI(React) {
       // v0.4.21 T01（原 M10）：多选标签同时满足（AND）——选中的每个标签都要有
       if (tagSel.length) shown = shown.filter(function (c) { return tagSel.every(function (t) { return (c.tags || []).indexOf(t) >= 0 }) })
       if (settleOnly) shown = shown.filter(function (c) { return settleSet[c.repo_id] === true })
+      if (organizeOnly) shown = shown.filter(function (c) { return orgSet[c.repo_id] === true })
       if (onlyPending) shown = shown.filter(function (c) { return pendMap[c.repo_id] === true })
       if (reviewPendingOnly) shown = shown.filter(function (c) { return statusKey(c.status) === 'pending' })
       const signal = (vm && vm.valueSignal) || {}
@@ -1135,7 +1178,7 @@ function createWorkbenchUI(React) {
       allRef.current = all
       // 筛选态判定必须含 settleOnly / onlyPending：否则点「该看一眼 N 个」只改按钮样式，
       // 列表仍走 else 分支按 groups 全量渲染（真机 2026-12-26 实证：点了没反应）。
-      const active = !!(String(q).trim() || cat || sortBy !== 'cat' || tagSel.length || settleOnly || onlyPending || reviewPendingOnly)
+      const active = !!(String(q).trim() || cat || sortBy !== 'cat' || tagSel.length || settleOnly || organizeOnly || onlyPending || reviewPendingOnly)
       const detailItem = selId == null ? null : all.filter(function (c) { return c.repo_id === selId })[0]
       const detailGp = (detailItem && vm && vm.starGrowth && vm.starGrowth.perRepo && vm.starGrowth.perRepo[detailItem.repo_id]) || null
       function togglePick(id) {
@@ -1318,6 +1361,7 @@ function createWorkbenchUI(React) {
       return h('div', { className: 'w-tabs-layout gs-stars' },
         refreshBar,
         settleBar,
+        settlePanel,
         growthBoard,
         toolbar,
         statsBar,
@@ -2040,6 +2084,13 @@ function createWorkbenchUI(React) {
         } catch (e) { setErr(String((e && e.message) || e)) }
       }
       // D8-20-2：意图一句话（≤30 字）。它是"收藏"变成"待办"的开关，所以与备注分开走一条写。
+      // v0.4.21 该一眼 v2：「忽略这次」——按原因静音，有新原因仍会提醒
+      const settleIgnore = async (id, reasons) => {
+        try {
+          await writeJson('/dsh-star-curator/settle/mute', { repo_id: id, reason: (reasons || []).join(',') })
+          await load()
+        } catch (e) { setErr(String((e && e.message) || e)) }
+      }
       const intent = async (id, text) => {
         try {
           await writeJson('/dsh-star-curator/intent', { repo_id: id, value: text })
@@ -2131,6 +2182,7 @@ function createWorkbenchUI(React) {
         onBatch: runBatch, onTagAdd: tagAdd, onTagRemove: tagRemove,
         onRefresh: function () { return post('/dsh-star-curator/refresh') },
         onReload: load,
+        onSettleIgnore: settleIgnore,
         onIntent: intent,
         pendingMap: pendingMap, pendingCount: pendingNum,
       })

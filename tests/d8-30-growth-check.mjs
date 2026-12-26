@@ -4,7 +4,7 @@
  * 覆盖：
  *  A. lib/growth.mjs 纯函数：按天去重、精确/≈估算/区间/均速兜底、榜单排序
  *  B. settings bool 开关：默认 0/0/1、校验、describeSettings
- *  C. schema v12：owned_snapshots / repo_created_at / 版本号；旧库（无新列）仍能 upsert
+ *  C. schema v13：owned_snapshots / repo_created_at / archived；旧库（无新列）仍能 upsert
  *  D. 采集：upsertStars 写 repo_created_at；owned_fetch 写 repo_created_at；recordOwnedSnapshots 幂等/缺表不抛
  *  E. /list 路由：开关开才算（关=null）、榜单与行内文案、ownedFetchedAt
  *  F. /owned/fetch 路由：ownedGrowth 开才记自有仓快照，关不记
@@ -25,7 +25,7 @@ const SF = await import(pathToFileURL(join(HERE, '..', 'lib', 'star_fetch.mjs'))
 const OF = await import(pathToFileURL(join(HERE, '..', 'lib', 'owned_fetch.mjs')).href)
 const { apply, readPanelData } = await import(pathToFileURL(join(HERE, '..', 'lib', 'index.mjs')).href)
 const { schemaPath } = await import(pathToFileURL(join(HERE, 'paths.mjs')).href)
-const SCHEMA = readFileSync(schemaPath(), 'utf8')
+const SCHEMA = readFileSync(schemaPath(), 'utf8').replace(/\r\n/g, '\n')
 const SRC = readFileSync(join(HERE, '..', 'client.js'), 'utf8')
 
 let pass = 0, fail = 0
@@ -138,12 +138,12 @@ const iso = (msAgo) => new Date(NOW - msAgo).toISOString().replace(/\.\d{3}Z$/, 
   db.close()
 }
 
-// ── C. schema v12 与旧库兼容 ──
+// ── C. schema v13 与旧库兼容 ──
 {
   const p = join(mkdtempSync(join(tmpdir(), 'd8g-sch-')), 'l.db')
   const db = new DatabaseSync(p)
   db.exec(SCHEMA)
-  eq(db.prepare('SELECT version FROM schema_version').get().version, 12, 'C1 schema_version=12')
+  eq(db.prepare('SELECT version FROM schema_version').get().version, 13, 'C1 schema_version=13')
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
   ok(tables.includes('owned_snapshots'), 'C2 owned_snapshots 表存在')
   const fcols = db.prepare('PRAGMA table_info(repo_facts)').all().map((r) => r.name)
@@ -156,7 +156,7 @@ const iso = (msAgo) => new Date(NOW - msAgo).toISOString().replace(/\.\d{3}Z$/, 
   const oldSchema = SCHEMA
     .replace(/\n  repo_created_at TEXT,[^\n]*/g, '')
     .replace(/CREATE TABLE owned_snapshots[\s\S]*?CREATE INDEX idx_owned_snapshots_taken ON owned_snapshots\(taken_at\);\n/, '')
-    .replace('VALUES (12)', 'VALUES (11)')
+    .replace('VALUES (13)', 'VALUES (11)').replace(/\n  archived      INTEGER NOT NULL DEFAULT 0,[^\n]*/g, '')
   const p2 = join(mkdtempSync(join(tmpdir(), 'd8g-old-')), 'l.db')
   const db2 = new DatabaseSync(p2)
   db2.exec(oldSchema)

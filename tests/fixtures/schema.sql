@@ -11,7 +11,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE schema_version (
   version INTEGER NOT NULL
 );
-INSERT INTO schema_version(version) VALUES (12);
+INSERT INTO schema_version(version) VALUES (13);
 
 -- R2：客观事实（唯一事实源）
 CREATE TABLE repo_facts (
@@ -28,6 +28,7 @@ CREATE TABLE repo_facts (
   stargazers_count INTEGER,                         -- 收藏数（展示/价值参考）
   language      TEXT,                               -- 主语言（展示）
   pushed_at     TEXT,                               -- 最近推送时间（展示）
+  archived      INTEGER NOT NULL DEFAULT 0,         -- v13：是否被作者归档（1=归档；该一眼 v2 信号）
   repo_created_at TEXT,                             -- v12：仓库创建时间（GitHub created_at；算均速用）
   user_note     TEXT,                               -- 维护者改写的一句话定位（优先展示；P1 可编辑）
   note_updated_at TEXT,                             -- user_note 最后修改时间

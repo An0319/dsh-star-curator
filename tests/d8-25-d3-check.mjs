@@ -182,7 +182,7 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
   ok(!existsSync(newPath), 'precondition: db missing')
   const vm = readPanelData(newPath)
   ok(existsSync(newPath), 'M7 ensureDb creates missing db')
-  ok(vm.schema === 12 && vm.total === 0 && Array.isArray(vm.groups), 'fresh db has schema 12 and 0 repos: schema=' + vm.schema + ' total=' + vm.total)
+  ok(vm.schema === 13 && vm.total === 0 && Array.isArray(vm.groups), 'fresh db has schema 13 and 0 repos: schema=' + vm.schema + ' total=' + vm.total)
   const before = sha(newPath)
   const vm2 = readPanelData(newPath)
   ok(sha(newPath) === before && vm2.total === 0, 'existing db untouched by second read')
@@ -194,7 +194,7 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
 // ── README 口径对齐（D3）──
 {
   const README = readFileSync(join(HERE, '..', 'README.md'), 'utf8')
-  ok(/schema\s*\*\*v12\*\*/.test(README), 'README says schema v12')
+  ok(/schema\s*\*\*v13\*\*/.test(README), 'README says schema v13')
   ok(!/schema\s*\*\*v9\*\*/.test(README), 'README no longer says v9')
   ok(!/15 套件/.test(README), 'README no longer claims 15 suites')
   const RUNALL = readFileSync(join(HERE, 'run-all.mjs'), 'utf8')

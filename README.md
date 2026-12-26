@@ -42,8 +42,8 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
   撤销窗口 24 小时／审计保留 500 条（只显示最近，**不自动删**）／数据库备份只留最近 3 份是固定策略，只以「固定策略（只读）」文字披露，不给编辑框。破坏性动作（清库、删备份）**不出按钮**。
 
 ## 版本与 schema
-- 插件版本 `0.4.21`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v12**
-  （v9：`owned_facts` 补 `forks_count/open_issues_count/license_spdx/homepage` + `panel_settings`；v10：`repo_facts.intent`；v11：`repo_facts.starred/unstared_at` 取消对账；v12：`repo_created_at` 仓库创建时间 + `owned_snapshots` 自有仓快照，热度感知/历史涨幅用）。
+- 插件版本 `0.4.21`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v13**
+  （v9：`owned_facts` 补 `forks_count/open_issues_count/license_spdx/homepage` + `panel_settings`；v10：`repo_facts.intent`；v11：`repo_facts.starred/unstared_at` 取消对账；v12：`repo_created_at` 仓库创建时间 + `owned_snapshots` 自有仓快照，热度感知/历史涨幅用；v13：`repo_facts.archived` 归档标记，该一眼 v2 用）。
 - 旧库升级：`python migrate.py status` → `up`（公开包根目录附 `migrate.py` + `dbpath.py`；工作区里也可跑 `D8 星策/migrate.py`；迁移前自动备份且只留最近 3 份）。
 - 备份与恢复：`python backup_db.py`（默认只留最近 3 份）；`python backup_db.py --restore <bak>` 恢复前比对备份 `schema_version` 与 `repo_facts.starred` 列，缺列或版本不符即拒恢复。
 

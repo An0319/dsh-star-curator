@@ -1,5 +1,5 @@
 /**
- * v0.4.21 维护者判决落地核对（B1 审计不删 / B2 该看一眼冷却 / B3 升温自适应分位 / B6 陈旧文案 / C1 C4）。
+ * v0.4.21 维护者判决落地核对（B1 审计不删 / B2 该一眼 v2 事件驱动 / B3 升温自适应分位 / B6 陈旧文案 / C1 C4 / T01 标签）。
  * 临时库，不碰真库。
  */
 import { EventEmitter } from 'node:events'
@@ -49,23 +49,26 @@ const eq = (a, b, m) => ok(a === b, m + '（期望 ' + JSON.stringify(b) + ' 实
   ok(EDIT.AUDIT_KEEP === 500, 'B1-8 显示窗口常量仍是 500')
 }
 
-// ── B2 「该看一眼」冷却制（确认过 ≠ 永久免打扰）──
+// ── B2 「该看一眼」v2：事件驱动，不设到期（没有 90 天周期债）──
 {
   const p = join(TMP, 'b2.db')
   const db = new DatabaseSync(p)
   db.exec(SCHEMA)
-  const rf = db.prepare("INSERT INTO repo_facts(repo_id,full_name,category,source,revision_hash,intent,created_at) VALUES(?,?,?,?,?,?,datetime('now'))")
-  rf.run(1, 'a/old', '工具', 'gh', 'h1', '用来看文档')
-  rf.run(2, 'b/new', '工具', 'gh', 'h2', '用来做检索')
+  const rf = db.prepare("INSERT INTO repo_facts(repo_id,full_name,category,source,revision_hash,intent,created_at,archived,pushed_at) VALUES(?,?,?,?,?,?,datetime('now'),?,?)")
+  rf.run(1, 'a/arch', '工具', 'gh', 'h1', '用来看文档', 1, '2026-01-01T00:00:00Z')
+  rf.run(2, 'b/old', '工具', 'gh', 'h2', '用来做检索', 0, '2019-01-01T00:00:00Z')
   db.prepare("INSERT INTO repo_reviews(repo_id,review,review_status) VALUES(1,NULL,'confirmed'),(2,NULL,'confirmed')").run()
-  // repo1 的最近人工改动在 120 天前（= 12-23 那批确认的缩影）；repo2 在 10 天前
-  db.prepare("INSERT INTO panel_edit_audit(field,repo_id,value,actor,op,ts) VALUES('status',1,'confirmed','t','status',datetime('now','-120 days'))").run()
-  db.prepare("INSERT INTO panel_edit_audit(field,repo_id,value,actor,op,ts) VALUES('status',2,'confirmed','t','status',datetime('now','-10 days'))").run()
+  // repo2：120 天前确认过、长期停更，但没有任何客观变化 → 不应回来（停更不算提醒信号）
+  db.prepare("INSERT INTO panel_edit_audit(field,repo_id,value,actor,op,ts) VALUES('status',2,'confirmed','t','status',datetime('now','-120 days'))").run()
+  // repo3：有快照明显掉星（100 → 80）→ 应该进
+  rf.run(3, 'c/drop', '工具', 'gh', 'h3', '用来做检索', 0, null)
+  db.prepare("INSERT INTO star_snapshots(repo_id,taken_at,stars) VALUES(3,'2026-12-01T00:00:00Z',100),(3,'2026-12-20T00:00:00Z',80)").run()
   db.close()
   const vm = readPanelData(p)
   const ids = (vm.settle && vm.settle.ids) || []
-  ok(ids.includes(1), 'B2-1 已确认但 120 天没碰 → 回到「该看一眼」：' + JSON.stringify(ids))
-  ok(!ids.includes(2), 'B2-2 刚确认过（10 天前）→ 冷却期不打扰')
+  ok(ids.includes(1), 'B2-1 仓库被归档 → 进「该看一眼」：' + JSON.stringify(ids))
+  ok(ids.includes(3), 'B2-2 明显掉星 → 进「该看一眼」：' + JSON.stringify(ids))
+  ok(!ids.includes(2), 'B2-3 120 天前确认过、无客观变化 → 不回来（没有 90 天周期债）')
 }
 
 // ── B3 「升温」= 自适应分位（在涨的仓里取前 pct%，至少 1 个、最多 20 个）──

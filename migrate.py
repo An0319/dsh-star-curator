@@ -23,7 +23,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 import dbpath
 DB = dbpath.db_path()
-REQUIRED_VERSION = 12
+REQUIRED_VERSION = 13
 BACKUP_KEEP = 3  # 与 backup_db.DEFAULT_KEEP 同口径：升级前备份只留最近 3 份
 
 
@@ -361,6 +361,21 @@ def _m11_to_12(con):
 
 
 MIGRATIONS[11] = _m11_to_12
+
+
+def _m12_to_13(con):
+    """v12 -> v13（v0.4.21 该一眼 v2）：repo_facts 补 archived（仓库是否被作者归档）。
+
+    为什么加：v0.4.21 把「该一眼」从 90 天到期轮转改成事件驱动，归档是其中最重要的客观信号；
+    以前 repo_facts 没有这列（只有 owned_facts 有），archived 永远读不到。
+    只加列不改旧列，默认 0；下次刷新星标时由 star_fetch 写入真实值。
+    """
+    cols = {r[1] for r in con.execute("PRAGMA table_info(repo_facts)").fetchall()}
+    if "archived" not in cols:
+        con.execute("ALTER TABLE repo_facts ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONS[12] = _m12_to_13
 
 
 def main(argv=None):

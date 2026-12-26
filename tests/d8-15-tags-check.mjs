@@ -84,7 +84,7 @@ if (!holdout) {
     const req = new EventEmitter(); req.method = 'GET'; setImmediate(() => req.emit('end'))
     await h(req, res); return { status: res.status, json: JSON.parse(res.body) }
   })()
-  ok(L.status === 200 && L.json.schema === 12, '/list schema 12 got ' + L.json.schema)
+  ok(L.status === 200 && L.json.schema === 13, '/list schema 13 got ' + L.json.schema)
   ok(L.json.tags && Array.isArray(L.json.tags['401']) && L.json.tags['401'].length >= 1, 'list tags map ' + JSON.stringify(L.json.tags))
   ok(Array.isArray(L.json.tagIndex) && L.json.tagIndex.length >= 1, 'list tagIndex ' + JSON.stringify(L.json.tagIndex && L.json.tagIndex.slice(0, 3)))
   ok(L.json.auditKeep === 500 && L.json.undoWindowHours === 24, 'list exposes retention policy')

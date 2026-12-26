@@ -98,7 +98,7 @@ if (!holdout) {
 
   // 7) /list payload
   const L = await call(server, '/dsh-star-curator/list', 'GET')
-  ok(L.status === 200 && L.json.schema === 12, '/list schema=12 got ' + (L.json && L.json.schema))
+  ok(L.status === 200 && L.json.schema === 13, '/list schema=13 got ' + (L.json && L.json.schema))
   ok(L.json.valueSignal && L.json.valueSignal['301'] && L.json.valueSignal['301'].deltaStars === 28, 'valueSignal delta ' + JSON.stringify(L.json.valueSignal && L.json.valueSignal['301']))
   ok(L.json.valueSignal['301'].hot === true, 'valueSignal hot')
   ok(L.json.valueSummary && L.json.valueSummary.hotCount === 1, 'valueSummary ' + JSON.stringify(L.json.valueSummary))
