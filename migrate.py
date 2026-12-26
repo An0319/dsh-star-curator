@@ -23,7 +23,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 import dbpath
 DB = dbpath.db_path()
-REQUIRED_VERSION = 11
+REQUIRED_VERSION = 12
 BACKUP_KEEP = 3  # 与 backup_db.DEFAULT_KEEP 同口径：升级前备份只留最近 3 份
 
 
@@ -333,6 +333,34 @@ def _m10_to_11(con):
 
 
 MIGRATIONS[10] = _m10_to_11
+
+
+def _m11_to_12(con):
+    """v11 -> v12（v0.4.21 热度感知/历史涨幅）：仓库创建时间 + 自有仓库快照表。
+
+    为什么加 repo_created_at：没有历史 star 接口，「均速兜底」只能用
+    当前 stars ÷ 仓库年龄；没有创建时间就算不出来。
+    为什么加 owned_snapshots：自有仓原来不记快照，涨幅只能从打开开关那天开始积累。
+    两张表都只增不改，旧列一个不动；老库升级后历史快照仍可用（star_snapshots 早就在记）。
+    """
+    cols = {r[1] for r in con.execute("PRAGMA table_info(repo_facts)").fetchall()}
+    if "repo_created_at" not in cols:
+        con.execute("ALTER TABLE repo_facts ADD COLUMN repo_created_at TEXT")
+    ocols = {r[1] for r in con.execute("PRAGMA table_info(owned_facts)").fetchall()}
+    if ocols and "repo_created_at" not in ocols:
+        con.execute("ALTER TABLE owned_facts ADD COLUMN repo_created_at TEXT")
+    con.execute("""CREATE TABLE IF NOT EXISTS owned_snapshots (
+  repo_id    INTEGER NOT NULL,
+  taken_at   TEXT    NOT NULL,
+  stars      INTEGER,
+  forks      INTEGER,
+  pushed_at  TEXT,
+  PRIMARY KEY (repo_id, taken_at)
+)""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_owned_snapshots_taken ON owned_snapshots(taken_at)")
+
+
+MIGRATIONS[11] = _m11_to_12
 
 
 def main(argv=None):

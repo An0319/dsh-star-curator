@@ -51,6 +51,7 @@ const SUITES = [
   ['d8-27-redteam-check', false],
   ['d8-28-fix-check', false],
   ['d8-29-v0421-redteam-check', false],
+  ['d8-30-growth-check', false],
   ['d8-19-copy-check', false],
 ]
 

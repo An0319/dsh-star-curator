@@ -25,7 +25,7 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
 // ── A. 可调项只剩两项；三项固定策略只读披露，含真实数值 24/500/3 ──
 {
   const spec = describeSettings()
-  ok(SETTING_KEYS.length === 2 && spec.length === 2, 'settingsSpec only 2 editable items')
+  ok(SETTING_KEYS.length === 5 && spec.length === 5, 'settingsSpec = 2 原有 + 3 涨幅开关（bool）')
   ok(spec.some((s) => s.key === 'starThreshold' && s.type === 'int' && s.min === 1 && s.max === 50 && s.def === 5), 'starThreshold editable int 1-50 def 5')
   ok(spec.some((s) => s.key === 'githubOauthClientId' && s.type === 'text' && s.maxLen === 80), 'githubOauthClientId editable text')
   ok(!spec.some((s) => ['undoWindowHours', 'auditKeep', 'backupKeep'].includes(s.key)), 'three fake knobs absent from settingsSpec')
@@ -57,7 +57,7 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
   const a = await get('/dsh-star-curator/list')
   ok(a.undoWindowHours === 24 && a.auditKeep === 500 && a.backupKeep === 3, '/list exposes read-only policy 24/500/3')
   ok(typeof a.settingsDisclosure === 'string' && /24\s*小时/.test(a.settingsDisclosure) && /500\s*条/.test(a.settingsDisclosure) && /3\s*份/.test(a.settingsDisclosure), '/list settingsDisclosure has 24/500/3')
-  ok(a.settingsSpec.length === 2 && a.settingsSpec.every((s) => !['undoWindowHours', 'auditKeep', 'backupKeep'].includes(s.key)), '/list settingsSpec only 2 editable')
+  ok(a.settingsSpec.length === 5 && a.settingsSpec.every((s) => !['undoWindowHours', 'auditKeep', 'backupKeep'].includes(s.key)), '/list settingsSpec 5 可调（2 原有 + 3 涨幅开关）')
   for (const [k, v] of [['undoWindowHours', 24], ['auditKeep', 500], ['backupKeep', 3]]) {
     const r = await post('/dsh-star-curator/settings', { settings: { [k]: v } })
     ok(r.status === 400, `POST ${k} rejected 400`)

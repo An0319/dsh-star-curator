@@ -58,15 +58,18 @@ if (!holdout) {
     && a.settingsPolicy.some((p) => p.key === 'backupKeep' && p.value === 3), 'settingsPolicy values 24/500/3')
   ok(typeof a.settingsDisclosure === 'string' && /24\s*小时/.test(a.settingsDisclosure)
     && /500\s*条/.test(a.settingsDisclosure) && /3\s*份/.test(a.settingsDisclosure), 'disclosure text carries 24h/500/3')
-  ok(Array.isArray(a.settingsSpec) && a.settingsSpec.length === 2
+  ok(Array.isArray(a.settingsSpec) && a.settingsSpec.length === 5
     && a.settingsSpec.some((s) => s.key === 'starThreshold' && s.type === 'int')
-    && a.settingsSpec.some((s) => s.key === 'githubOauthClientId' && s.type === 'text'), 'settingsSpec only starThreshold + OAuth Client ID')
+    && a.settingsSpec.some((s) => s.key === 'githubOauthClientId' && s.type === 'text')
+    && a.settingsSpec.some((s) => s.key === 'starsGrowth' && s.type === 'bool' && s.def === 0)
+    && a.settingsSpec.some((s) => s.key === 'ownedGrowth' && s.type === 'bool' && s.def === 0)
+    && a.settingsSpec.some((s) => s.key === 'autoSnapshot' && s.type === 'bool' && s.def === 1), 'settingsSpec = 2 原有 + 3 涨幅开关（默认关/关/开）')
   ok(!a.settingsSpec.some((s) => ['undoWindowHours', 'auditKeep', 'backupKeep'].includes(s.key)), 'fake knobs not in settingsSpec')
-  ok(a.settingsSpec.every((s) => s.key && s.label && (s.type === 'text' ? s.maxLen != null : (s.min != null && s.max != null))), 'settingsSpec fields complete')
+  ok(a.settingsSpec.every((s) => s.key && s.label && (s.type === 'text' ? s.maxLen != null : (s.type === 'bool' ? s.def != null : (s.min != null && s.max != null)))), 'settingsSpec fields complete')
 
   // ── 2. 健康计数自证（库体积/备份/标签/审计都给得出来）──
   ok(a.health && typeof a.health.dbBytes === 'number' && a.health.dbBytes > 0, 'health.dbBytes > 0')
-  ok(a.health.schema === 11, 'health.schema 11（D8-22-2 取消对账）')
+  ok(a.health.schema === 12, 'health.schema 12（v0.4.21 涨幅/热度）')
   ok(a.health.repos === 1, 'health.repos counts repo_facts')
   ok(a.health.owned === 1, 'health.owned counts owned_facts')
   ok(a.health.backups && typeof a.health.backups.count === 'number', 'health.backups.count number')

@@ -47,20 +47,21 @@ function main() {
     ok(cols.includes('intent'), '缺 intent 列：' + cols.join(','))
     db.close()
   })
-  check('schema_version = 11（D8-22-2 起底座升到 v11）', () => {
+  check('schema_version = 12（v0.4.21 起底座升到 v12）', () => {
     const { db } = mkDb()
-    eq(db.prepare('SELECT version FROM schema_version').get().version, 11)
+    eq(db.prepare('SELECT version FROM schema_version').get().version, 12)
     db.close()
   })
   {
     const pyPath = join(HERE, '..', '..', 'D8 星策', 'migrate.py')
     if (existsSync(pyPath)) {
-      check('migrate.py 已登记 v9→v10→v11 且 REQUIRED_VERSION=11', () => {
+      check('migrate.py 已登记 v9→v10→v11→v12 且 REQUIRED_VERSION=12', () => {
         const py = readFileSync(pyPath, 'utf8')
         has(py, 'MIGRATIONS[9]')
         has(py, "ADD COLUMN intent TEXT")
-        has(py, 'REQUIRED_VERSION = 11')
+        has(py, 'REQUIRED_VERSION = 12')
         has(py, 'MIGRATIONS[10] = _m10_to_11')
+        has(py, 'MIGRATIONS[11] = _m11_to_12')
       })
     } else {
       console.log('SKIP migrate.py 已登记 v9→v10→v11（工作区脚本 migrate.py 不在本仓）')

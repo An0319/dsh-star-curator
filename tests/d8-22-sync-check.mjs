@@ -50,7 +50,7 @@ function item(id, name) {
   check('v11 有 starred 列', () => ok(cols.includes('starred'), 'columns=' + cols.join(',')))
   check('v11 有 unstared_at 列', () => ok(cols.includes('unstared_at'), 'columns=' + cols.join(',')))
   const v = db.prepare('SELECT version FROM schema_version').get()
-  eq(Number(v.version), 11, 'schema_version')
+  eq(Number(v.version), 12, 'schema_version')
   db.close()
 }
 

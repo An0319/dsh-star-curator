@@ -114,6 +114,18 @@
       "kind": "prop",
       "back": "/dsh-star-curator/refresh",
       "test": "d8-22-sync-check"
+    },
+    {
+      "id": "stars.growth",
+      "front": "GrowthBoard",
+      "back": "/dsh-star-curator/list",
+      "test": "d8-30-growth-check"
+    },
+    {
+      "id": "owned.growth",
+      "front": "GrowthBoard",
+      "back": "/dsh-star-curator/owned/fetch",
+      "test": "d8-30-growth-check"
     }
   ],
   "removed": [

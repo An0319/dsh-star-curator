@@ -400,7 +400,7 @@ ok(/\/用不了\|回退\/\.test\(authMsg\) \? 'warn'/.test(SRC), 'D16 回退提�
 ok(/const noteSyncError = \(msg\) =>/.test(IDX) && /noteSyncError\(e\.message\)/.test(IDX) && /SF\.recordSync\(d, \{ state: 'error'/.test(IDX), 'D17 刷新失败记 sync_state=error')
 ok(/\.gs-stars>\.w-actions,\.gs-stars>\.w-toolbar\{flex-shrink:0\}/.test(SRC), 'D18 顶部条防塌 CSS 仍在')
 {
-  const m = /className: 'w-tabs-layout gs-stars' \},\s*\n\s*refreshBar,\s*\n\s*settleBar,\s*\n\s*toolbar,\s*\n\s*statsBar,\s*\n\s*tagBar,\s*\n\s*batchBar,/.exec(SRC)
+  const m = /className: 'w-tabs-layout gs-stars' \},\s*\n\s*refreshBar,\s*\n\s*settleBar,\s*\n\s*(?:growthBoard,\s*\n\s*)?toolbar,\s*\n\s*statsBar,\s*\n\s*tagBar,\s*\n\s*batchBar,/.exec(SRC)
   ok(!!m, 'D19 顶部条是 .gs-stars 的直接子节点（选择器真能命中）')
 }
 

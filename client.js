@@ -70,6 +70,17 @@ window.__ModuleLoader__.load({
 .gs-statbtn{appearance:none;border:0;background:transparent;color:inherit;font:inherit;padding:0;cursor:pointer}
 .gs-statbtn:hover{color:var(--gs-text)}
 .gs-statbtn.gs-on{color:var(--w-accent);font-weight:600}
+.gs-growthboard{margin:10px 18px 0;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--w-soft,var(--dsw-alias-bg-layer-1));display:flex;flex-direction:column;gap:6px}
+.gs-growth-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gs-growth-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.gs-growth-win{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:inherit;font:inherit;font-size:12px;border-radius:6px;padding:2px 8px;cursor:pointer}
+.gs-growth-win.gs-on{border-color:var(--w-accent);color:var(--w-accent);font-weight:600}
+.gs-growth-list{display:flex;flex-direction:column;gap:2px}
+.gs-growth-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;padding:3px 4px;border-radius:6px;cursor:pointer;text-align:left;min-width:0}
+.gs-growth-row:hover{background:var(--w-selected,var(--w-soft))}
+.gs-growth-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gs-growth-delta{font-variant-numeric:tabular-nums;color:var(--w-accent);font-weight:600;flex-shrink:0}
+.gs-growth-empty{font-size:12px;color:var(--w-muted)}
 .gs-field-row{display:flex;align-items:center;gap:8px;min-width:0}
 .gs-field-row>input{flex:1;min-width:0}
 .gs-search{flex:1 1 160px;min-width:120px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--w-soft,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
@@ -354,6 +365,19 @@ function createWorkbenchUI(React) {
     // D1-3：设置项按 type 分流渲染——text 出文本框（不再被画成数字框、提示不再拼 undefined），
     // int 保持原样（type=number + 「单位 · 默认 · 范围」提示）。
     function renderSettingField(s, value, onChange) {
+      if (s && s.type === 'bool') {
+        var on = value === 1 || value === true || value === '1'
+        return h('div', { key: s.key, className: 'gs-field' },
+          h('span', { className: 'gs-field-label' }, s.label),
+          h('label', { className: 'w-switch-label' },
+            h('input', {
+              type: 'checkbox', role: 'switch', checked: on, 'aria-label': s.label,
+              onChange: function (e) { if (onChange) onChange(s.key, e.target.checked ? 1 : 0) },
+            }),
+            h('span', { className: 'w-switch-track', 'aria-hidden': 'true' }),
+            h('span', null, on ? '开' : '关')),
+          h('em', { className: 'gs-field-hint' }, s.def ? '默认开' : '默认关'))
+      }
       if (s && s.type === 'text') {
         var maxLen = s.maxLen == null ? '' : ' · 最多 ' + s.maxLen + ' 字符'
         return h('label', { key: s.key, className: 'gs-field' },
@@ -470,6 +494,9 @@ function createWorkbenchUI(React) {
       { id: 'auth.device', front: 'onAuthDeviceStart', kind: 'prop', back: '/dsh-star-curator/auth/device/start', test: 'd8-21-device-check' },
       // D8-22-3：取消 star 的对账（免登录走公开星标，只对确认公开的仓动手）
       { id: 'stars.sync', front: 'onRefresh', kind: 'prop', back: '/dsh-star-curator/refresh', test: 'd8-22-sync-check' },
+      // v0.4.21：热度感知 / 历史涨幅（方案 10 v3）——开关默认关；榜单 + 行内按数据成熟度降级
+      { id: 'stars.growth', front: 'GrowthBoard', back: '/dsh-star-curator/list', test: 'd8-30-growth-check' },
+      { id: 'owned.growth', front: 'GrowthBoard', back: '/dsh-star-curator/owned/fetch', test: 'd8-30-growth-check' },
     ]
     const CATS = ['idea', '插件', 'MCP', '学习', '工具', '待评定']
 
@@ -680,6 +707,7 @@ function createWorkbenchUI(React) {
                     className: 'gs-link',
                     onClick: function () { setIEditing(true); setIDraft(c.intent || '') },
                   }, c.intent ? c.intent : h('span', { className: 'w-muted' }, '还没写（不填也行，只是复盘时没有依据）')))))
+      if (props.growth) defs.push(h('dt', { key: 'k13' }, '涨幅'), h('dd', { key: 'v13' }, h('span', { title: props.growthTitle || '' }, props.growth)))
       if (c.revision_hash) defs.push(h('dt', { key: 'k8' }, '版本'), h('dd', { key: 'v8' }, h('span', { className: 'gs-mono' }, c.revision_hash)))
       return h('div', { className: 'w-content-pad w-stack gs-detailcard' },
         h('div', { className: 'w-detail-title gs-title' },
@@ -739,12 +767,17 @@ function createWorkbenchUI(React) {
       const privHint = hasPrivate
         ? null
         : h('p', { className: 'w-muted' }, '没有私有仓记录。私有仓要登录（数据与健康 → GitHub 登录）并跑一次「抓取自有仓」才看得到。')
-      const master = h('div', null, fetchBar, rows.map(function (r) {
+      const ogAll = props.vm && props.vm.ownedGrowth
+      const master = h('div', null, fetchBar,
+        ogAll ? h(GrowthBoard, { growth: ogAll, title: '涨幅榜（我的仓库）', onPick: function (id) { setSel(id) } }) : null,
+        rows.map(function (r) {
         const meta = []
+        const gp = ogAll && ogAll.perRepo && ogAll.perRepo[r.repo_id]
         if (r.stargazers_count != null) meta.push('★ ' + r.stargazers_count)
         if (r.language) meta.push(r.language)
         if (r.pushed_at) meta.push('更新 ' + relTime(r.pushed_at))
         if (r.archived) meta.push('已归档')
+        if (gp && gp.line) meta.push(gp.line)
         return h(W.Row, {
           key: r.repo_id, title: r.full_name, status: r.visibility || 'public',
           meta: meta.join(' · '), description: r.description || undefined,
@@ -762,6 +795,10 @@ function createWorkbenchUI(React) {
               h('dt', null, '仓库'), h('dd', null, sel.full_name),
               h('dt', null, '可见性'), h('dd', null, sel.visibility || 'public'),
               h('dt', null, '星标 / Fork'), h('dd', null, (sel.stargazers_count == null ? '—' : String(sel.stargazers_count)) + ' / ' + (sel.forks_count == null ? '—' : String(sel.forks_count))),
+              (function () {
+                const gp = ogAll && ogAll.perRepo && ogAll.perRepo[sel.repo_id]
+                return gp && gp.line ? [h('dt', { key: 'g1' }, '涨幅'), h('dd', { key: 'g2' }, h('span', { title: gp.title || '' }, gp.line))] : null
+              })(),
               h('dt', null, '未结 Issue'), h('dd', null, sel.open_issues_count == null ? '—' : String(sel.open_issues_count) + ' 个'),
               h('dt', null, '语言'), h('dd', null, sel.language || '—'),
               h('dt', null, '最近推送'), h('dd', null, sel.pushed_at ? relTime(sel.pushed_at) + '（' + absDate(sel.pushed_at) + '）' : '—'),
@@ -840,9 +877,42 @@ function createWorkbenchUI(React) {
               props.pending ? h('span', { className: 'gs-badge gs-badge-pending', title: '在「待处理」清单里：推演认为可以取消 star' }, '待处理') : null,
               c.status ? h('span', { className: 'w-tag' }, c.status) : null,
               hot ? h('span', { className: 'gs-badge gs-badge-hot', title: '比上次快照多 ' + sig.deltaStars + ' 星' }, '↑' + sig.deltaStars) : null,
+              props.growth ? h('span', { className: 'gs-badge gs-growth', title: props.growthTitle || '' }, props.growth) : null,
               sig && sig.newLanguage ? h('span', { className: 'gs-badge', title: '语言由 ' + sig.newLanguage.from + ' 变为 ' + sig.newLanguage.to }, sig.newLanguage.to) : null)),
           props.meta ? h('span', { className: 'w-row-meta' }, props.meta) : null,
           c.description ? h('span', { className: 'w-row-description' }, c.description) : null))
+    }
+
+    // v0.4.21 热度感知/历史涨幅：页顶涨幅榜（周/月/季切换；快照不够老时带 ≈ 估算）
+    function GrowthBoard(props) {
+      const g = props.growth || null
+      const ws = React.useState(7), win = ws[0], setWin = ws[1]
+      if (!g || !g.board) return null
+      const any = (g.board[7] || []).length || (g.board[30] || []).length || (g.board[90] || []).length
+      if (!any) return null
+      const rows = g.board[win] || []
+      return h('div', { className: 'gs-growthboard' },
+        h('div', { className: 'gs-growth-head' },
+          h('span', { className: 'gs-growth-title' }, props.title || '涨幅榜'),
+          [[7, '周'], [30, '月'], [90, '季']].map(function (x) {
+            return h('button', {
+              key: x[0], type: 'button',
+              className: 'gs-growth-win' + (win === x[0] ? ' gs-on' : ''),
+              'aria-pressed': win === x[0],
+              onClick: function () { setWin(x[0]) },
+            }, x[1])
+          })),
+        rows.length
+          ? h('div', { className: 'gs-growth-list' }, rows.map(function (r, i) {
+              return h('button', {
+                key: r.repo_id, type: 'button', className: 'gs-growth-row',
+                title: '带 ≈ 的是估算：快照还不够老，按基准层日均外推',
+                onClick: function () { if (typeof props.onPick === 'function') props.onPick(r.repo_id) },
+              },
+                h('span', { className: 'gs-growth-name' }, (i + 1) + '. ' + (r.full_name || ('#' + r.repo_id))),
+                h('span', { className: 'gs-growth-delta' }, (r.text || '') + (r.stars != null ? '  ★' + r.stars : '')))
+            }))
+          : h('span', { className: 'gs-growth-empty' }, '这个窗口还没有数据'))
     }
 
     function StarsPage(props) {
@@ -962,6 +1032,7 @@ function createWorkbenchUI(React) {
       // 列表仍走 else 分支按 groups 全量渲染（真机 2026-12-26 实证：点了没反应）。
       const active = !!(String(q).trim() || cat || sortBy !== 'cat' || tagSel || settleOnly || onlyPending || reviewPendingOnly)
       const detailItem = selId == null ? null : all.filter(function (c) { return c.repo_id === selId })[0]
+      const detailGp = (detailItem && vm && vm.starGrowth && vm.starGrowth.perRepo && vm.starGrowth.perRepo[detailItem.repo_id]) || null
       function togglePick(id) {
         setPicked(function (prev) { return prev.indexOf(id) >= 0 ? prev.filter(function (x) { return x !== id }) : prev.concat([id]) })
       }
@@ -973,8 +1044,10 @@ function createWorkbenchUI(React) {
       }
       function rowEl(c) {
         const isPicked = picked.indexOf(c.repo_id) >= 0
+        const gp = (vm && vm.starGrowth && vm.starGrowth.perRepo && vm.starGrowth.perRepo[c.repo_id]) || null
         return h(LedgerRow, {
           key: c.repo_id, c: c, signal: signal, meta: metaLine(c),
+          growth: gp ? gp.line : '', growthTitle: gp ? gp.title : '',
           pending: pendMap[c.repo_id] === true,
           active: mode ? isPicked : selId === c.repo_id,
           onClick: function () { if (mode) togglePick(c.repo_id); else setSel(selId === c.repo_id ? null : c.repo_id) },
@@ -1057,14 +1130,19 @@ function createWorkbenchUI(React) {
       const detail = detailItem
         ? h(Card, {
             key: detailItem.repo_id, c: detailItem,
+            growth: detailGp ? detailGp.line : '', growthTitle: detailGp ? detailGp.title : '',
             onNote: props.onNote, onCategory: props.onCategory, onValue: props.onValue,
             onStatus: props.onStatus, onTagAdd: props.onTagAdd, onTagRemove: props.onTagRemove,
             onIntent: props.onIntent,
           })
         : h(W.Empty, { title: '选择一个仓库', icon: 'book', children: '点左侧仓库查看详情、写备注、改分类' })
+      const growthBoard = vm && vm.starGrowth
+        ? h(GrowthBoard, { growth: vm.starGrowth, title: '涨幅榜', onPick: function (id) { setSel(id) } })
+        : null
       return h('div', { className: 'w-tabs-layout gs-stars' },
         refreshBar,
         settleBar,
+        growthBoard,
         toolbar,
         statsBar,
         tagBar,
@@ -1730,7 +1808,7 @@ function createWorkbenchUI(React) {
     // 契约测试需要有人去跑；这一道不需要——插件一加载就按 FEATURE_CONTRACT 检查前端符号是否还在，
     // 缺一个就在面板顶部挂红条并 console.error。任何人把界面整体重写、把 toCsv 之类弄丢，都会在界面上暴露。
     function frontRegistry() {
-      return { StarsPage: StarsPage, OwnedPage: OwnedPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, toCsv: toCsv, score: score, TagEditor: TagEditor, SegRow: SegRow, Skeleton: Skeleton, Avatar: Avatar }
+      return { StarsPage: StarsPage, OwnedPage: OwnedPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, toCsv: toCsv, score: score, TagEditor: TagEditor, SegRow: SegRow, Skeleton: Skeleton, Avatar: Avatar, GrowthBoard: GrowthBoard }
     }
     function selfCheck(table, reg) {
       const t = table || FEATURE_CONTRACT
@@ -1800,6 +1878,22 @@ function createWorkbenchUI(React) {
         await load()
         return j
       }
+      // v0.4.21 热度感知：打开星策时若超过 20 小时没拉（且开了涨幅记录 + 自动补抓）→ 后台补抓一次（只读 GET）
+      const autoRef = React.useRef(false)
+      React.useEffect(function () {
+        if (autoRef.current || !vm) return
+        const st = vm.settings || {}
+        if (!st.autoSnapshot || !(st.starsGrowth || st.ownedGrowth)) return
+        autoRef.current = true
+        const nowMs = Date.now()
+        const stale = function (iso) { const t = iso ? Date.parse(iso) : NaN; return !isFinite(t) || (nowMs - t > 20 * 3600 * 1000) }
+        if (st.starsGrowth && stale(vm.sync && vm.sync.last_ok_at)) {
+          try { Promise.resolve(post('/dsh-star-curator/refresh')).catch(function () {}) } catch (e) {}
+        }
+        if (st.ownedGrowth && stale(vm.ownedFetchedAt)) {
+          try { Promise.resolve(post('/dsh-star-curator/owned/fetch')).catch(function () {}) } catch (e) {}
+        }
+      }, [vm])
       const setValue = async (id, v) => { try { await post('/dsh-star-curator/value', { repo_id: id, value_level: v }) } catch (e) { setErr(String((e && e.message) || e)) } }
       const setStatus = async (id, v) => { try { await post('/dsh-star-curator/status', { repo_id: id, review_status: v }) } catch (e) { setErr(String((e && e.message) || e)) } }
       const runBatch = async ({ op, value, repo_ids }) => {
@@ -2006,7 +2100,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT },
     })
     return module.exports
   },

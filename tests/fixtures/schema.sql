@@ -11,7 +11,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE schema_version (
   version INTEGER NOT NULL
 );
-INSERT INTO schema_version(version) VALUES (11);
+INSERT INTO schema_version(version) VALUES (12);
 
 -- R2：客观事实（唯一事实源）
 CREATE TABLE repo_facts (
@@ -28,6 +28,7 @@ CREATE TABLE repo_facts (
   stargazers_count INTEGER,                         -- 收藏数（展示/价值参考）
   language      TEXT,                               -- 主语言（展示）
   pushed_at     TEXT,                               -- 最近推送时间（展示）
+  repo_created_at TEXT,                             -- v12：仓库创建时间（GitHub created_at；算均速用）
   user_note     TEXT,                               -- 维护者改写的一句话定位（优先展示；P1 可编辑）
   note_updated_at TEXT,                             -- user_note 最后修改时间
   intent        TEXT,                               -- D8-20-2：我打算拿它做什么（≤30 字，可空；收藏→待办的开关）
@@ -71,6 +72,7 @@ CREATE TABLE owned_facts (
   stargazers_count INTEGER,
   language      TEXT,                              -- v7：主语言
   pushed_at     TEXT,                              -- v7：最近推送
+  repo_created_at TEXT,                            -- v12：仓库创建时间（GitHub created_at；算均速用）
   archived      INTEGER DEFAULT 0,                 -- v7：是否归档（1=归档）
   forks_count   INTEGER,                           -- v9：被 fork 次数
   open_issues_count INTEGER,                       -- v9：未结 issue 数
@@ -134,6 +136,18 @@ CREATE TABLE star_snapshots (
 );
 
 CREATE INDEX idx_snapshots_taken ON star_snapshots(taken_at);
+
+-- v12（v0.4.21 热度感知/历史涨幅）：自有仓库快照（仅 ownedGrowth=1 时写入；与 star_snapshots 同构）
+CREATE TABLE owned_snapshots (
+  repo_id    INTEGER NOT NULL,
+  taken_at   TEXT    NOT NULL,             -- ISO8601（UTC，秒级）
+  stars      INTEGER,
+  forks      INTEGER,
+  pushed_at  TEXT,
+  PRIMARY KEY (repo_id, taken_at)
+);
+
+CREATE INDEX idx_owned_snapshots_taken ON owned_snapshots(taken_at);
 
 -- D8-15（V1.3 · 7-E）：用户标签（多值，与单选分类并存；用于"是什么/干什么用/什么场景"）
 -- 用独立关系表而非 JSON 列：要能按标签反查、聚合计数、改名/合并批量重写。
