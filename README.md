@@ -60,7 +60,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 ```bash
 node tests/gen-contract.mjs          # 改功能表后重新生成 contract.json
 node tests/feature-contract-check.mjs # 校验：前端符号在、后端路由两端在、测试文件在、json 未过期
-npm test                             # 全套 40 套件 / 59 项（dev + holdout，第一项就是契约核对）
+npm test                             # 全套 41 套件 / 60 项（dev + holdout，第一项就是契约核对）
 ```
 
 新增功能：先在 `FEATURE_CONTRACT` 登记（id / front / back / test），再写实现与测试。
@@ -84,7 +84,7 @@ npm test                             # 全套 40 套件 / 59 项（dev + holdout
 
 ## 测试
 ```bash
-npm test                        # 全套（40 套件 / 59 项，dev + holdout）
+npm test                        # 全套（41 套件 / 60 项，dev + holdout）
 node tests/run-all.mjs          # 同上（npm test 的实体）
 node tests/feature-contract-check.mjs   # 只核对功能契约（47 条，含 schema fixture 不漂移）
 node tests/theme-check.mjs              # 配色是否跟随皮肤（21 条）

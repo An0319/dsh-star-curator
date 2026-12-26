@@ -197,7 +197,9 @@ const mkDb = (p) => { const db = new DatabaseSync(p); db.exec(readFileSync(schem
   ok(/schema\s*\*\*v11\*\*/.test(README), 'README says schema v11')
   ok(!/schema\s*\*\*v9\*\*/.test(README), 'README no longer says v9')
   ok(!/15 套件/.test(README), 'README no longer claims 15 suites')
-  ok(/40 套件|40 suites/.test(README), 'README suite count aligned to 40')
+  const RUNALL = readFileSync(join(HERE, 'run-all.mjs'), 'utf8')
+  const suiteCount = (RUNALL.match(/^  \['/gm) || []).length
+  ok(new RegExp(suiteCount + ' 套件').test(README), 'README suite count aligned to ' + suiteCount)
   ok(/migrate\.py/.test(README) && /根目录/.test(README), 'README documents migrate.py in package')
   ok(!/四个可调项/.test(README), 'README no longer claims four editable knobs')
 }
