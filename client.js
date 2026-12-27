@@ -138,6 +138,11 @@ window.__ModuleLoader__.load({
     .dshw .gs-tagn{font-size:11px;color:var(--w-muted);font-variant-numeric:tabular-nums}
     /* v0.4.22 真机反馈：顶部动作合成一行（刷新星标不再独占一行）；标签太多默认收起，可展开/收起 */
     .dshw .gs-actionbar{flex-wrap:wrap;align-items:center;gap:8px}
+    /* v0.4.22 真机反馈：顶栏精简——新鲜度改成刷新按钮旁短标签；待处理页加可折叠机制说明 */
+    .dshw .gs-fresh-label{font-size:12px;white-space:nowrap;cursor:default}
+    .dshw .gs-suggest-help{margin:6px 18px 4px;padding:6px 10px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft);font-size:12px;line-height:1.65}
+    .dshw .gs-suggest-help summary{cursor:pointer;color:var(--w-muted);user-select:none}
+    .dshw .gs-suggest-help-body p{margin:6px 0 0}
     .dshw .gs-tagtoggle{font:inherit;font-size:12px;line-height:1.4;padding:2px 8px;border-radius:999px;border:1px dashed var(--w-border);background:transparent;color:var(--w-muted);cursor:pointer;white-space:nowrap}
     .dshw .gs-tagtoggle:hover{color:var(--w-text);border-color:var(--w-accent)}
 .gs-catlabel{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
@@ -458,6 +463,35 @@ function createWorkbenchUI(React) {
     function syncTextOf(sync) {
       var t = sync && sync.last_ok_at ? utcStamp(sync.last_ok_at) : '—'
       return '本地状态 · 上次完整拉取：' + t + ' UTC（不等于 GitHub 当前）'
+    }
+
+    // v0.4.22 真机反馈：顶栏不再挂长串新鲜度文案——
+    //   顶栏只留「共 N 个星标 · 升温榜 M 个」；新鲜度改成刷新按钮旁的短标签，
+    //   悬停看精确 UTC 与口径；精确时间与定稿文案留在「数据与健康」。
+    function freshLabelOf(sync, nowMs) {
+      var iso = sync && sync.last_ok_at ? String(sync.last_ok_at) : ''
+      var t = iso ? Date.parse(iso) : NaN
+      if (!isFinite(t)) {
+        return {
+          text: '数据更新：未知',
+          title: '还没有成功完整拉取过；点「刷新星标」拉一次（本地数据，不代表 GitHub 当前）',
+        }
+      }
+      var now = Number.isFinite(nowMs) ? nowMs : Date.now()
+      var days = Math.max(0, Math.floor((now - t) / 86400000))
+      var state = sync && sync.state ? String(sync.state) : ''
+      var extra = state === 'error'
+        ? '；上次刷新失败，时间仍是上次成功的'
+        : (state === 'partial' ? '；上次只拉到公开部分，时间仍是上次完整成功的' : '')
+      return {
+        text: '数据更新：' + (days < 1 ? '今天' : days + ' 天前'),
+        title: '上次完整拉取：' + utcStamp(iso) + ' UTC（本地数据，不代表 GitHub 当前）' + extra,
+      }
+    }
+    function subtitleOf(vm) {
+      if (!vm) return 'GitHub 星标治理'
+      var hot = vm.valueSummary ? Number(vm.valueSummary.hotCount) || 0 : 0
+      return '共 ' + Number(vm.total || 0) + ' 个星标' + (hot ? ' · 升温榜 ' + hot + ' 个' : '')
     }
 
     // M9①：Enter 快捷键只在非交互控件上生效——焦点在输入框、文本域、按钮、下拉框上时一律让位。
@@ -1303,10 +1337,14 @@ function createWorkbenchUI(React) {
       const settleHint = settle && settle.summary ? (settle.summary.hint || '') : ''
       const org = (settle && settle.organize) || { total: 0, ids: [] }
       const orgSet = (org.ids || []).reduce(function (m, id) { m[id] = true; return m }, {})
-      // v0.4.22 真机反馈：顶部只留一条动作行——刷新星标、只看待处理、该看一眼、没写用途、刷新结果同排；
+      // v0.4.22 真机反馈：新鲜度短标签贴在刷新按钮旁（悬停看精确 UTC 与口径）；顶栏不再挂长串
+      const fresh = freshLabelOf(vm && vm.sync, Date.now())
+      const freshLabel = h('span', { className: 'w-muted gs-fresh-label', title: fresh.title }, fresh.text)
+      // v0.4.22 真机反馈：顶部只留一条动作行——刷新星标、新鲜度、只看待处理、该看一眼、没写用途、刷新结果同排；
       // v0.4.22 改名：按钮叫「没写用途」（点一下只看还没写「打算用来做什么」的仓，不主动催）。
       const actionBar = h('div', { className: 'w-actions gs-actionbar', style: { padding: '8px 18px 0' } },
         refreshBtn,
+        freshLabel,
         pendingBtn,
         settle && settle.total > 0
           ? h(W.Button, {
@@ -1653,6 +1691,20 @@ function createWorkbenchUI(React) {
           h(W.Button, { icon: 'external', onClick: openGithub }, 'GitHub')))
     }
 
+    // v0.4.22 真机反馈：待处理页去歧义——默认收起的折叠块，讲清判断/运行/交互机制，并分清「待确认」「该一眼」。
+    // 纯展示、不联网、不写库；原生 <details> 零状态。
+    function SuggestHelp() {
+      return h('details', { className: 'gs-suggest-help' },
+        h('summary', null, '这页怎么算出来的？'),
+        h('div', { className: 'gs-suggest-help-body' },
+          h('p', null, '对全部已收藏的仓库逐仓跑一遍本地固定规则打分——不联网、不调 AI、不写库，每次打开现算。'),
+          h('p', null, '分数 ≥ 4 → 建议清理（显示）；≤ -2 → 建议保留（不显示）；中间 → 继续观察（显示）。'),
+          h('p', null, '分数看这些：最后推送距今多久、库内价值标记（低/高）、有没有人工笔记、星标涨没涨、收藏多久。'),
+          h('p', null, '每张卡 = 结论 + 依据（带数字）+ 最强反方 + 净判断 + 我不确定。'),
+          h('p', null, '这一页不给一键取消：要动星标，点右边的 GitHub 自己去点，回来刷新星标就会消失。'),
+          h('p', { className: 'w-muted' }, '名字别混：「待确认」在 Stars 收藏页统计条，指你还没评定的仓（评定状态）；「该一眼」在收藏页动作条，指最近有客观变化（作者归档 / 明显掉星）的仓，事件驱动、不按天催。')))
+    }
+
     function SuggestPage(props) {
       const vm = props.vm || {}
       const rows = vm.pending || []
@@ -1662,6 +1714,7 @@ function createWorkbenchUI(React) {
       const note = '这一页只给判断依据，不提供任何一键取消。要动某个仓的星标，点它右边的 GitHub 自己去点，回来后刷新星标，它就会从列表里消失。'
       if (!rows.length) {
         return h('div', null,
+          h(SuggestHelp),
           h(W.Empty, {
             title: '没有需要处理的仓',
             icon: 'check',
@@ -1671,6 +1724,7 @@ function createWorkbenchUI(React) {
           h('p', { className: 'w-muted', style: { padding: '0 18px 16px' } }, note))
       }
       return h('div', null,
+        h(SuggestHelp),
         h('p', { className: 'w-muted', style: { padding: '0 18px 4px' } }, note),
         rows.map(function (c) { return h(PendingCard, { key: c.full_name, c: c }) }))
     }
@@ -2448,7 +2502,6 @@ function createWorkbenchUI(React) {
         onAiJump: jumpToChat,
         pendingMap: pendingMap, pendingCount: pendingNum,
       })
-      const hot = vm && vm.valueSummary ? Number(vm.valueSummary.hotCount) || 0 : 0
       const missing = selfCheck()
       if (missing.length) {
         try { console.error('[dsh-star-curator] 功能契约缺失：' + missing.join(', ')) } catch (e) { /* ignore */ }
@@ -2458,12 +2511,7 @@ function createWorkbenchUI(React) {
         : null
       return h(W.Page, {
         title: '星策', workbench: true, className: 'gs-page',
-        subtitle: vm
-          ? ('共 ' + Number(vm.total || 0) + ' 个星标'
-              + (pendingNum ? ' · 待处理 ' + pendingNum : '')
-              + (hot ? ' · 升温榜 ' + hot + ' 个' : '')
-              + (vm.sync ? ' · ' + syncTextOf(vm.sync) : ''))
-          : 'GitHub 星标治理',
+        subtitle: subtitleOf(vm),
         // v0.4.21：删掉常驻「重新读取」（只重读本地库，和「刷新星标」混淆）；
         // 只有加载失败时在错误条里给「重试」。
         actions: h('div', { className: 'w-actions' },
@@ -2633,7 +2681,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, freshLabelOf: freshLabelOf, subtitleOf: subtitleOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
     })
     return module.exports
   },

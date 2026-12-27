@@ -37,12 +37,13 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 - **我的仓库**：主从。列表给 ★/语言/最近推送（相对）/已归档；详情给 星标·Fork、未结 Issue、语言、最近推送（相对+绝对）、
   活跃/归档、开源协议、主页、Topics、简介、抓取时间、Repo ID，动作「在 GitHub 打开」「复制信息」。
   字段来源：面板「抓取自有仓」按钮（`POST /dsh-star-curator/owned/fetch`，GitHub repos API 只读 GET，零写）。
+- **待处理**：对全部已收藏仓库逐仓跑本地固定规则打分（不联网、不调 AI、不写库、每次打开现算）：≥4 建议清理（显示）、≤-2 建议保留（不显示）、其余继续观察（显示）；页内可展开「这页怎么算出来的？」看口径，并分清「待确认」（评定状态）与「该一眼」（客观变化提醒）。不给一键取消。
 - **数据与健康**（v0.4.10 起，原「配置与管理」）：体检表（schema/星标数/自有仓数/标签/审计行数+撤销窗口/库体积/备份份数/上次完整拉取时间）
   ＋ **可调设置**写 `panel_settings`（「升温」取在涨仓里的涨幅前百分之几、OAuth App Client ID、三个涨幅开关），保存即生效；
   撤销窗口 24 小时／审计保留 500 条（只显示最近，**不自动删**）／数据库备份只留最近 3 份是固定策略，只以「固定策略（只读）」文字披露，不给编辑框。破坏性动作（清库、删备份）**不出按钮**。
 
 ## 版本与 schema
-- 插件版本 `0.4.21`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v13**
+- 插件版本 `0.4.22`（`lib/index.mjs` 的 `VERSION` 与 `package.json` 同步改）；schema **v13**
   （v9：`owned_facts` 补 `forks_count/open_issues_count/license_spdx/homepage` + `panel_settings`；v10：`repo_facts.intent`；v11：`repo_facts.starred/unstared_at` 取消对账；v12：`repo_created_at` 仓库创建时间 + `owned_snapshots` 自有仓快照，热度感知/历史涨幅用；v13：`repo_facts.archived` 归档标记，该一眼 v2 用）。
 - 旧库升级：`python migrate.py status` → `up`（公开包根目录附 `migrate.py` + `dbpath.py`；工作区里也可跑 `D8 星策/migrate.py`；迁移前自动备份且只留最近 3 份）。
 - 备份与恢复：`python backup_db.py`（默认只留最近 3 份）；`python backup_db.py --restore <bak>` 恢复前比对备份 `schema_version` 与 `repo_facts.starred` 列，缺列或版本不符即拒恢复。
@@ -60,7 +61,7 @@ GitHub 星标 / 自有仓库治理的**本地工作台**。数据源默认＝全
 ```bash
 node tests/gen-contract.mjs          # 改功能表后重新生成 contract.json
 node tests/feature-contract-check.mjs # 校验：前端符号在、后端路由两端在、测试文件在、json 未过期
-npm test                             # 全套 49 套件 / 68 项（dev + holdout，第一项就是契约核对）
+npm test                             # 全套 50 套件 / 69 项（dev + holdout，第一项就是契约核对）
 ```
 
 新增功能：先在 `FEATURE_CONTRACT` 登记（id / front / back / test），再写实现与测试。
@@ -89,7 +90,7 @@ npm test                             # 全套 49 套件 / 68 项（dev + holdout
 
 ## 测试
 ```bash
-npm test                        # 全套（49 套件 / 68 项，dev + holdout）
+npm test                        # 全套（50 套件 / 69 项，dev + holdout）
 node tests/run-all.mjs          # 同上（npm test 的实体）
 node tests/feature-contract-check.mjs   # 只核对功能契约（81 条，含 schema fixture 不漂移）
 node tests/theme-check.mjs              # 配色是否跟随皮肤（21 条）
