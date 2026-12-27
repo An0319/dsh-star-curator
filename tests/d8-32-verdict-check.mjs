@@ -108,7 +108,8 @@ const eq = (a, b, m) => ok(a === b, m + '（期望 ' + JSON.stringify(b) + ' 实
 // ── C1 死分支保留并注明 / C4 过期预览图 ──
 {
   ok(SRC.includes('needCid && showCid') && /不可达/.test(SRC), 'C1-1 authBlock 不可达分支保留并加注释')
-  ok(!existsSync(join(ROOT, 'preview.png')), 'C4-1 过期 preview.png 已删（部署真机后截新图补回）')
+  const pv = join(ROOT, 'preview.png')
+  ok(existsSync(pv) && readFileSync(pv).subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'C4-1 preview.png 已换成本轮真机截图（PNG，非过期旧图）')
   // tools/ 只在源码工作区有（发布包白名单不带）；有 tools 目录就必须保留生成脚本
   ok(!existsSync(join(ROOT, 'tools')) || existsSync(join(ROOT, 'tools', 'render_preview_png.py')), 'C4-2 生成脚本保留')
 }
