@@ -2455,10 +2455,13 @@ function createWorkbenchUI(React) {
         return j
       }
       const suggestionsCount = ((vm && vm.suggestions) || []).filter(function (s) { return ['proposed', 'agreed', 'postponed'].indexOf(s.status) >= 0 }).length
-      // D8-22-3：待处理名单取自推演卡（vm.pending），不是 unstar_suggestions 表——
-      // 那张表在真库里一直是空的，所以老逻辑一个标都打不上（维护者 2026-12-24 实证）。
-      // M5：卡片已带 repo_id；万一缺字段则按 full_name 回落到库里的 repo_id。
-      const pendingMap = pendingKeySet(vm && vm.facts, vm && vm.pending)
+      // v0.4.22 真机目验发现的旧接线 bug：/list 返回里没有 facts 字段（只有 groups[].items），
+      // 原来传 vm.facts 永远是 undefined → pendingMap 恒空 → 页签计数 /「只看待处理」/ 行内标记全失效。
+      // 改为从已收藏的分组条目里摊平出事实清单（同样只认当前在收藏里的仓）。
+      const starItems = ((vm && vm.groups) || []).reduce(function (acc, g) {
+        return acc.concat((g && g.items) || [])
+      }, [])
+      const pendingMap = pendingKeySet(starItems, vm && vm.pending)
       const pendingNum = Object.keys(pendingMap).length
       const tabs = [
         { id: 'owned', label: '我的仓库', count: vm && vm.owned ? vm.owned.length : undefined },

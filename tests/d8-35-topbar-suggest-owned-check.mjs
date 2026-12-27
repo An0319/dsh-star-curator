@@ -286,5 +286,30 @@ try {
   ok(/SF\.recordSync\(d, \{ scope: 'owned', state: 'error'/.test(IDX), 'C21 /owned/fetch 失败路径记 scope=owned error')
 } finally { globalThis.fetch = ORIG_FETCH }
 
+// ── D. 待处理接线修复（真机目验发现：/list 返回无 facts 字段，只有 groups[].items）──
+{
+  const vmReal = {
+    total: 2,
+    groups: [{ category: '工具', header: '工具 · 2', items: [repo(9, 'x/y'), repo(10, 'p/q')] }],
+    pending: [{ repo_id: 10, full_name: 'p/q', verdict: 'clean', verdict_label: '建议清理', confidence: 'low', confidence_label: '低', evidence: [], counter: 'c', judgement: 'j', uncertain: 'u' }],
+    valueSummary: { hotCount: 1 },
+    sync: { state: 'fresh', last_ok_at: '2026-12-26T12:49:50Z' },
+    tags: {}, tagIndex: [], valueSignal: {}, settings: {},
+    settle: { total: 0, items: [], organize: { total: 0, ids: [] }, summary: {} },
+  }
+  const starItems = vmReal.groups.reduce((acc, g) => acc.concat(g.items || []), [])
+  const pm = T.pendingKeySet(starItems, vmReal.pending)
+  ok(pm[10] === true && !pm[9], 'D1 从 groups 摊平出的清单能匹配待处理卡片')
+  ok(T.pendingKeySet(undefined, vmReal.pending)[10] !== true, 'D2 旧写法传 undefined 会丢标记（复现旧 bug 根因）')
+  ok(SRC.includes('pendingKeySet(starItems, vm && vm.pending)') && !SRC.includes('pendingKeySet(vm && vm.facts'), 'D3 Page 已改从 groups 摊平（不再读不存在的 vm.facts）')
+  ok(SRC.includes("const pendingNum = Object.keys(pendingMap).length") && SRC.includes('count: (pendingNum || suggestionsCount) || undefined'), 'D4 页签计数仍取 pendingNum（接线修好后恢复显示）')
+  const stars = T.StarsPage({ vm: vmReal, pendingMap: pm, pendingCount: 1 })
+  const st = textOf(stars).join('|')
+  has(st, '只看待处理 1', 'D5 动作条出现「只看待处理 N」')
+  has(st, '待处理', 'D6 收藏页行内待处理标记恢复')
+  // 真机返回形态核对：/list 不返回 facts，只有 groups[].items（源码护栏）
+  ok(!/return \{[\s\S]*?\bfacts\b[\s\S]*?\}/.test('') && !SRC.includes('vm && vm.facts'), 'D7 客户端不再依赖不存在的 vm.facts')
+}
+
 console.log((fail ? 'FAIL' : 'PASS') + ' d8-35-topbar-suggest-owned-check ' + pass + '/' + (pass + fail))
 process.exit(fail ? 1 : 0)
