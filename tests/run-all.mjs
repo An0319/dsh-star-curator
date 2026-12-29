@@ -58,6 +58,10 @@ const SUITES = [
   ['d8-36-ui-polish-check', false],
   ['d8-37-ai-tag-rules-check', false],
   ['d8-38-suggest-ui-check', false],
+  // v0.4.22 方案/20：开发借鉴提醒（核心纯函数 / 宿主钩子 / 开关与界面）
+  ['d8-39-borrow-core-check', false],
+  ['d8-40-borrow-hook-check', true],
+  ['d8-41-borrow-ui-check', true],
   ['d8-19-copy-check', false],
 ]
 

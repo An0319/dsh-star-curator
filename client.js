@@ -638,6 +638,9 @@ function createWorkbenchUI(React) {
       { id: 'stars.aiTags', front: 'AiTagDialog', back: null, test: 'd8-33-ai-tag-check' },
       // v0.4.23（12-30）：标签词表最小治理入口（改名 / 合并走后端已有路由；词表现算，就是 AI 标签给 AI 的那份）
       { id: 'stars.tagVocab', front: 'ConfigPage', back: '/dsh-star-curator/tags/merge', test: 'd8-37-ai-tag-rules-check' },
+      // v0.4.22 方案/20：开发借鉴提醒——宿主 agent/pre-step 钩子（只读收藏库，做开发时提醒可借鉴的收藏）；
+      // 开关在「数据与健康 → 可调项」一行 devBorrowHint（通用 settingsSpec 渲染，client 零改动）
+      { id: 'stars.devBorrow', front: 'ConfigPage', back: '/dsh-star-curator/settings', test: 'd8-40-borrow-hook-check' },
     ]
     const CATS = ['idea', '插件', 'MCP', '学习', '工具', '待评定']
 

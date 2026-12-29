@@ -333,7 +333,7 @@ const mkProps = (extra = {}) => ({
 // ── G. 不回归 ──
 {
   eq(PKG.version, '0.4.22', 'G1 版本号仍为 0.4.22（维护者：版本号不改，等全部改完再定）')
-  eq(CONTRACT.features.length, 22, 'G2 功能契约 22 条（v0.4.23 增 stars.tagVocab；UI 打磨这批本身不增删）')
+  eq(CONTRACT.features.length, 23, 'G2 功能契约 23 条（v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow；UI 打磨这批本身不增删）')
   ok(Array.isArray(T.selfCheck()) && T.selfCheck().length === 0, 'G3 selfCheck 全绿')
   ok(!/dangerouslySetInnerHTML/.test(SRC), 'G4 不注入 HTML')
   ok(SRC.includes('逐仓跑一遍本地固定规则打分') && SRC.includes('不给一键取消'), 'G5 清理建议页折叠说明与交互边界仍在')

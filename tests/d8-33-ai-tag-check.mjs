@@ -296,7 +296,7 @@ const repo = (id, name, extra = {}) => Object.assign({
   eq(T.selfCheck().length, 0, 'G3 自检无缺失')
   const f = T.FEATURE_CONTRACT.filter((x) => x.id === 'stars.aiTags')[0]
   ok(!!f && f.front === 'AiTagDialog' && f.back === null && f.test === 'd8-33-ai-tag-check', 'G4 FEATURE_CONTRACT 登记 stars.aiTags')
-  eq(T.FEATURE_CONTRACT.length, 22, 'G5 契约共 22 条（v0.4.23 增 stars.tagVocab）')
+  eq(T.FEATURE_CONTRACT.length, 23, 'G5 契约共 23 条（v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow）')
   has(SRC, "'AI 标签'", 'G6 工具栏有「AI 标签」按钮')
   ok(/onAiJump: jumpToChat/.test(SRC), 'G7 Page 把 jumpToChat 传给 StarsPage')
   ok(/h\(AiTagDialog, \{/.test(SRC) && /ai: aiView,/.test(SRC) && /aiPickNow\(\)/.test(SRC) && /aiTextNow\(aiPickV\)/.test(SRC), 'G8 StarsPage 渲染 AiTagDialog 且按当前列表现算')

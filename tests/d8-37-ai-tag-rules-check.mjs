@@ -294,8 +294,8 @@ const repo = (id, name, extra = {}) => Object.assign({
 // ── G. 不回归 ──
 {
   eq(PKG.version, '0.4.22', 'G1 版本号仍 0.4.22（未定版）')
-  eq(T.FEATURE_CONTRACT.length, 22, 'G2 契约 22 条')
-  eq(CONTRACT.features.length, 22, 'G3 contract.json 22 条')
+  eq(T.FEATURE_CONTRACT.length, 23, 'G2 契约 23 条（含 stars.devBorrow）')
+  eq(CONTRACT.features.length, 23, 'G3 contract.json 23 条')
   ok(Array.isArray(T.selfCheck()) && T.selfCheck().length === 0, 'G4 selfCheck 全绿')
   ok(T.FEATURE_CONTRACT.some((x) => x.id === 'stars.aiTags' && x.front === 'AiTagDialog' && x.test === 'd8-33-ai-tag-check'), 'G5 stars.aiTags 仍在')
   ok(!/\/dsh-star-curator\/ai/.test(SRC) && !/\/dsh-star-curator\/ai/.test(IDX), 'G6 仍然不新增后端 AI 路由（面板不调模型）')

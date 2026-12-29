@@ -144,6 +144,12 @@
       "front": "ConfigPage",
       "back": "/dsh-star-curator/tags/merge",
       "test": "d8-37-ai-tag-rules-check"
+    },
+    {
+      "id": "stars.devBorrow",
+      "front": "ConfigPage",
+      "back": "/dsh-star-curator/settings",
+      "test": "d8-40-borrow-hook-check"
     }
   ],
   "removed": [
