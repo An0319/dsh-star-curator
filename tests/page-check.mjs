@@ -119,7 +119,7 @@ function devTest() {
     spText.includes('建议清理') && spText.includes('反方') && spText.includes('净判断') && spText.includes('我不确定'), spText)
   check(dev, 'pending card shows evidence lines', spText.includes('距今 900 天') && spText.includes('星标 12 个'), spText)
   check(dev, 'pending card shows confidence', spText.includes('置信度高'), spText)
-  const gb = buttons(sp).find((b) => texts(b).includes('GitHub'))
+  const gb = buttons(sp).find((b) => texts(b).join('').includes('GitHub'))
   if (gb) gb.props.onClick()
   check(dev, 'github button opens repo', opened[0] === 'https://github.com/a/one', JSON.stringify(opened))
   check(dev, 'github button is the only action', buttons(sp).length === 1, String(buttons(sp).length))

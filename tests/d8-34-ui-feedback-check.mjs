@@ -144,7 +144,8 @@ const mkStars = (extra = {}) => T.StarsPage({
   eq(v2.toggle, null, 'D11 搜索时不出展开按钮')
   const v3 = T.tagBarView(tags, { selected: ['tag18'] })
   ok(v3.chips.some((t) => t.tag === 'tag18'), 'D12 已选中的标签即使排在 12 名后也强制露出')
-  eq(v3.chips.length, 13, 'D13 收起时 = 12 + 已选中的额外 1 个')
+  eq(v3.chips[0].tag, 'tag18', 'D12b 收起态已选中的排最前（单行裁切时不会被裁掉）')
+  eq(v3.chips.length, 12, 'D13 收起时最多 12 个（已选中的占名额，不再额外多出）')
   const v4 = T.tagBarView(tags.slice(0, 5), {})
   eq(v4.canCollapse, false, 'D14 不超过 12 个不出展开按钮')
   eq(v4.toggle, null, 'D15 不超过 12 个无按钮')
@@ -177,6 +178,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   ok(SRC.includes('.gs-tagtoggle{') && SRC.includes('.gs-actionbar{'), 'D26 新样式已定义')
   ok(SRC.includes('.gs-tagbar-open .gs-tagchips{max-height:none}') && SRC.includes("' gs-tagbar-open'"), 'D27 展开后 chip 容器不再被 120px 高度截住（收起按钮始终够得着）')
   ok(SRC.includes('.gs-tagbar{flex-wrap:nowrap') && SRC.includes('.gs-tagtoggle{flex:0 0 auto;margin-left:auto'), 'D28 标签栏单行不换行 + 展开按钮钉在最右（v0.4.23）')
+  ok(SRC.includes('.dshw .gs-tagbar-clip .gs-tagchips{flex-wrap:nowrap;overflow:hidden') && SRC.includes("' gs-tagbar-clip'"), 'D29 收起态单行：chip 容器不换行 + 裁切渐隐（12-30 真机反馈）')
 }
 
 // ── E. 数据与健康「说明」更新 ──

@@ -174,7 +174,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   has(pageText, '这一页只给判断依据，不提供任何一键取消', 'B20 原有短说明仍在')
   const btns = findAll(tree, (n) => n.type === 'button')
   eq(btns.length, 1, 'B21 页内仍只有 GitHub 一个按钮（折叠块不是按钮）')
-  eq(textOf(btns[0]).join(''), 'GitHub', 'B22 按钮仍是 GitHub')
+  eq(textOf(btns[0]).join(''), '去 GitHub 取消星标', 'B22 按钮文案说清干什么（仍是打开 GitHub 仓库页，不代取消）')
 
   // 空态也带折叠说明
   const empty = T.SuggestPage({ vm: { suggestions: [{ id: 5, full_name: 'a/one', status: 'proposed' }] } })

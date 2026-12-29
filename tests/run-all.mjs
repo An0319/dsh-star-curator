@@ -59,6 +59,7 @@ const SUITES = [
   ['d8-35-topbar-suggest-owned-check', false],
   ['d8-36-ui-polish-check', false],
   ['d8-37-ai-tag-rules-check', false],
+  ['d8-38-suggest-ui-check', false],
   ['d8-19-copy-check', false],
 ]
 

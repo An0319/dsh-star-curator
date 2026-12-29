@@ -311,6 +311,9 @@ const mkProps = (extra = {}) => ({
   ok(SRC.includes('.dshw .gs-tagchips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0;max-height:120px;overflow:auto}'), 'F7 只有 chip 容器换行/限高/滚动')
   ok(SRC.includes('.dshw .gs-tagbar-open .gs-tagchips{max-height:none}'), 'F8 展开后 chip 容器解除 120px 限制')
   ok(SRC.includes('.dshw .gs-tagtoggle{flex:0 0 auto;margin-left:auto;align-self:flex-start}'), 'F9 展开按钮不被压缩、margin-left:auto 钉右、顶部对齐')
+  has(String(bar.props.className), 'gs-tagbar-clip', 'F9a 收起态标签栏带 gs-tagbar-clip（单行裁切渐隐，不再折成两行）')
+  ok(!String(bar.props.className).includes('gs-tagbar-open'), 'F9b 收起态不带 gs-tagbar-open')
+  ok(SRC.includes('.dshw .gs-tagbar-clip .gs-tagchips{flex-wrap:nowrap;overflow:hidden'), 'F9c 单行样式：不换行 + 裁切')
 
   // 展开后（带状态桩）：20 个 chip + 按钮变「收起标签」
   const props = mkProps({ tagIndex: tags })
@@ -323,6 +326,7 @@ const mkProps = (extra = {}) => ({
   const chips2 = ((box2 && box2.children) || []).filter((k) => k && k.type === 'button' && textOf(k).join('') !== '全部')
   eq(chips2.length, 20, 'F10 点展开后 20 个标签全出')
   has(String(bar2.props.className), 'gs-tagbar-open', 'F11 展开后标签栏带 gs-tagbar-open')
+  ok(!String(bar2.props.className).includes('gs-tagbar-clip'), 'F11a 展开后解除单行裁切（全部换行铺开）')
   eq(textOf(btnByText(bar2, '收起标签')).join(''), '收起标签', 'F12 按钮变「收起标签」')
 }
 

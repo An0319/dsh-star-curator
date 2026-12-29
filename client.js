@@ -144,6 +144,7 @@ window.__ModuleLoader__.load({
     .dshw .gs-tagsearch{font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--w-border);background:var(--w-bg);color:var(--w-text);width:170px;flex:0 0 auto}
     .dshw .gs-tagbar{flex-wrap:nowrap;align-items:flex-start}
     .dshw .gs-tagchips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0;max-height:120px;overflow:auto}
+    .dshw .gs-tagbar-clip .gs-tagchips{flex-wrap:nowrap;overflow:hidden;max-height:none;align-items:center;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
     .dshw .gs-tagbar-open .gs-tagchips{max-height:none}
     .dshw .gs-tagbar-label{flex:none}
     .dshw .gs-tagtoggle{flex:0 0 auto;margin-left:auto;align-self:flex-start}
@@ -183,6 +184,34 @@ window.__ModuleLoader__.load({
     .dshw .gs-suggest-help{margin:6px 18px 4px;padding:6px 10px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft);font-size:12px;line-height:1.65}
     .dshw .gs-suggest-help summary{cursor:pointer;color:var(--w-muted);user-select:none}
     .dshw .gs-suggest-help-body p{margin:6px 0 0}
+    /* 2026-12-30 清理建议页版面：分组 + 摘要先行 + 卡内折叠（依据/反方/我不确定） */
+    .dshw .gs-sug-note{margin:4px 18px 6px;font-size:12px;line-height:1.6;color:var(--w-muted)}
+    .dshw .gs-sug-group{margin:0 18px 10px}
+    .dshw .gs-sug-ghead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:8px 0 6px;border-bottom:1px solid var(--w-border)}
+    .dshw .gs-sug-gname{font-size:14px;font-weight:600;color:var(--w-text)}
+    .dshw .gs-sug-gn{font-size:12px;line-height:1.5;padding:0 7px;border-radius:999px;border:1px solid var(--w-border);background:var(--w-soft);color:var(--w-text);font-variant-numeric:tabular-nums}
+    .dshw .gs-sug-gwhy{font-size:12px;color:var(--w-muted)}
+    .dshw details.gs-sug-gwatch>summary{cursor:pointer;list-style:none;user-select:none}
+    .dshw details.gs-sug-gwatch>summary::-webkit-details-marker{display:none}
+    .dshw details.gs-sug-gwatch>summary::before{content:'▸';flex:none;font-size:11px;color:var(--w-muted)}
+    .dshw details.gs-sug-gwatch[open]>summary::before{content:'▾'}
+    .dshw .gs-sug-card{padding:12px 2px;border-bottom:1px solid var(--w-border)}
+    .dshw .gs-sug-card:last-child{border-bottom:0}
+    .dshw .gs-sug-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+    .dshw .gs-sug-id{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 auto}
+    .dshw .gs-sug-name{font-size:13px;font-weight:600;color:var(--w-text);word-break:break-all}
+    .dshw .gs-sug-tag{flex:none;font-size:11px;line-height:1.5;padding:1px 7px;border-radius:999px;border:1px solid var(--w-border);background:var(--w-soft);color:var(--w-muted);white-space:nowrap}
+    .dshw .gs-sug-clean .gs-sug-verdict{color:var(--dsw-alias-state-warn-label,#b25e09);border-color:currentColor;font-weight:600}
+    .dshw .gs-sug-watch .gs-sug-verdict{color:var(--w-muted)}
+    .dshw .gs-sug-judge{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--w-text)}
+    .dshw .gs-sug-k{display:inline-block;margin-right:6px;padding:0 5px;font-size:11px;font-weight:600;line-height:1.6;color:var(--w-muted);border:1px solid var(--w-border);border-radius:4px;vertical-align:1px}
+    .dshw .gs-sug-more{margin-top:6px}
+    .dshw .gs-sug-more>summary{cursor:pointer;width:fit-content;font-size:12px;color:var(--w-muted);user-select:none}
+    .dshw .gs-sug-more>summary:hover{color:var(--w-text)}
+    .dshw .gs-sug-ev{margin:8px 0 0;padding-left:20px;font-size:12px;line-height:1.7;color:var(--w-text)}
+    .dshw .gs-sug-ev li{margin-bottom:2px}
+    .dshw .gs-sug-line{margin-top:6px;font-size:12px;line-height:1.7;color:var(--w-text)}
+    .dshw .gs-sug-foot{margin:2px 18px 18px;font-size:12px;line-height:1.6}
     .dshw .gs-tagtoggle{font:inherit;font-size:12px;line-height:1.4;padding:2px 8px;border-radius:999px;border:1px dashed var(--w-border);background:transparent;color:var(--w-muted);cursor:pointer;white-space:nowrap}
     .dshw .gs-tagtoggle:hover{color:var(--w-text);border-color:var(--w-accent)}
 .gs-catlabel{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
@@ -1161,9 +1190,16 @@ function createWorkbenchUI(React) {
         ? list.filter(function (t) { return String(t.tag).toLowerCase().indexOf(q) >= 0 })
         : list
       var canCollapse = !q && chips.length > limit
-      var shown = (canCollapse && !o.open)
-        ? chips.filter(function (t, i) { return i < limit || sel.indexOf(t.tag) >= 0 })
-        : chips
+      var shown
+      if (canCollapse && !o.open) {
+        // v0.4.23 真机反馈（12-30 03:13）：收起态只占一行（CSS 不换行 + 裁切渐隐），
+        // 已选中的排最前保证不被裁掉；其余按常用顺序补到 limit 个，剩下的点「展开全部」看。
+        var selChips = [], rest = []
+        chips.forEach(function (t) { if (sel.indexOf(t.tag) >= 0) selChips.push(t); else rest.push(t) })
+        shown = selChips.concat(rest.slice(0, Math.max(0, limit - selChips.length)))
+      } else {
+        shown = chips
+      }
       return {
         chips: shown, total: chips.length, canCollapse: canCollapse,
         toggle: canCollapse ? (o.open ? '收起标签' : ('展开全部 ' + chips.length + ' 个')) : null,
@@ -1665,8 +1701,9 @@ function createWorkbenchUI(React) {
       const canCollapse = tagView.canCollapse
       const tagChipsShown = tagChips
       // v0.4.23：展开/收起按钮固定在标签行最右、与标签同一行（不再被挤到下一行独占一行）
+      // v0.4.23（12-30）：收起态单行（gs-tagbar-clip：不换行 + 裁切 + 右侧渐隐），点「展开全部 N 个」才换行铺开
       const tagBar = allTags.length
-        ? h('div', { className: 'w-toolbar gs-tagbar' + (tagOpen ? ' gs-tagbar-open' : '') },
+        ? h('div', { className: 'w-toolbar gs-tagbar' + (tagOpen ? ' gs-tagbar-open' : '') + (tagView.canCollapse && !tagOpen ? ' gs-tagbar-clip' : '') },
             h('span', { className: 'w-muted gs-tagbar-label' }, '标签'),
             h('input', {
               className: 'gs-tagsearch', type: 'search', value: tagQ,
@@ -1781,26 +1818,54 @@ function createWorkbenchUI(React) {
     // 铁律（维护者 2026-12-24）：这一页**不给任何「去取消」按钮**——没有代理动作、没有二次确认、
     // 也没有「我已处理」登记；要动星标就点右边的 GitHub 自己去点，回来后刷新一遍即从列表消失。
     // 卡片数据来自 /list 的 pending 段（lib/dialectic.mjs 纯函数产物），前端不做二次判断。
+    // 2026-12-30 03:13 真机反馈「清理建议页 UI 很乱」→ 专家评审后的版面（只改展示，不改判据、不改后端）：
+    //   1) 按结论分组：建议清理（默认展开）在前；继续观察收进原生 <details>（建议清理为 0 时默认展开）；
+    //   2) 每张卡摘要先行：仓名 + 结论 + 置信度 + 一行「净判断」（去掉与结论标签重复的前缀）+ 去 GitHub 按钮；
+    //   3) 依据 / 反方 / 我不确定 收进卡内折叠（点开看），五段内容一条不少；
+    //   4) 每张卡都重复的那句「我不确定」（本地 clone / 别的笔记）抽到页脚说一次；
+    //   5) 页内仍只有 GitHub 一个按钮（打开仓库页，不代取消、不登记）。
+    const SUG_UNSURE_COMMON = '我不知道你本地是不是还留着它的 clone，也不知道有没有别的笔记引用过它'
+    // 把 uncertain 里那句每张卡都一样的共通句摘出来；其余照原样显示（措辞变了就整句留在卡里，不吞内容）
+    function sugUnsureParts(c) {
+      var raw = String((c && c.uncertain) || '').trim()
+      if (!raw) return { rest: '', common: false }
+      var parts = raw.split('；').map(function (s) { return s.trim() }).filter(function (s) { return !!s })
+      var hasCommon = parts.indexOf(SUG_UNSURE_COMMON) >= 0
+      return { rest: parts.filter(function (s) { return s !== SUG_UNSURE_COMMON }).join('；'), common: hasCommon }
+    }
+    // 净判断字段自带「建议清理：」前缀，和结论标签重复 → 摘要行只留冒号后的理由
+    function sugJudgeText(c) {
+      var j = String((c && c.judgement) || '').trim() || '—'
+      var v = String((c && c.verdict_label) || '').trim()
+      if (v && (j.indexOf(v + '：') === 0 || j.indexOf(v + ':') === 0)) return j.slice(v.length + 1).trim() || '—'
+      return j
+    }
+
     function PendingCard(props) {
       const c = props.c || {}
       const list = Array.isArray(c.evidence) ? c.evidence : []
       function openGithub() {
         try { window.open('https://github.com/' + c.full_name, '_blank', 'noopener') } catch (e) {}
       }
-      const blockStyle = { marginTop: '8px', lineHeight: 1.65 }
-      return h('div', { className: 'w-row', key: c.full_name },
-        h('div', { className: 'w-row-button', style: { cursor: 'default', flexDirection: 'column', alignItems: 'stretch' } },
-          h('span', { className: 'w-row-head' },
-            h('strong', null, c.full_name),
-            h('span', { className: 'w-tag' }, c.verdict_label || '待判'),
-            h('span', { className: 'w-tag' }, '置信度' + (c.confidence_label || '—'))),
-          h('ol', { style: Object.assign({ margin: '10px 0 0', paddingLeft: '20px' }, blockStyle) },
-            list.map(function (line, i) { return h('li', { key: 'e' + i, style: { marginBottom: '4px' } }, line) })),
-          h('div', { style: blockStyle }, h('strong', null, '反方：'), c.counter || '—'),
-          h('div', { style: blockStyle }, h('strong', null, '净判断：'), c.judgement || '—'),
-          h('div', { className: 'w-muted', style: blockStyle }, '我不确定：', c.uncertain || '—')),
-        h('div', { className: 'w-actions', style: { padding: '0 18px 16px' } },
-          h(W.Button, { icon: 'external', onClick: openGithub }, 'GitHub')))
+      const unsure = sugUnsureParts(c)
+      const vCls = c.verdict === 'clean' ? ' gs-sug-clean' : (c.verdict === 'watch' ? ' gs-sug-watch' : '')
+      return h('article', { className: 'gs-sug-card' + vCls, key: c.full_name },
+        h('div', { className: 'gs-sug-head' },
+          h('div', { className: 'gs-sug-id' },
+            h('strong', { className: 'gs-sug-name', title: c.full_name }, c.full_name),
+            h('span', { className: 'gs-sug-tag gs-sug-verdict' }, c.verdict_label || '待判'),
+            h('span', { className: 'gs-sug-tag', title: '置信度看证据完整度：快照够不够、有没有简介、推送时间和星标是否抓到' }, '置信度' + (c.confidence_label || '—'))),
+          h(W.Button, {
+            icon: 'external', onClick: openGithub,
+            title: '只打开 GitHub 仓库页；星标要你自己点取消（本页不会替你取消），回来后刷新星标它就会从列表消失',
+          }, '去 GitHub 取消星标')),
+        h('p', { className: 'gs-sug-judge' }, h('span', { className: 'gs-sug-k' }, '净判断'), sugJudgeText(c)),
+        h('details', { className: 'gs-sug-more' },
+          h('summary', null, '依据 ' + list.length + ' 条 · 反方（为什么可能该留）' + (unsure.rest ? ' · 我不确定' : '')),
+          h('ol', { className: 'gs-sug-ev' },
+            list.map(function (line, i) { return h('li', { key: 'e' + i }, line) })),
+          h('div', { className: 'gs-sug-line' }, h('span', { className: 'gs-sug-k' }, '反方'), c.counter || '—'),
+          unsure.rest ? h('div', { className: 'gs-sug-line w-muted' }, h('span', { className: 'gs-sug-k' }, '我不确定'), unsure.rest) : null))
     }
 
     // v0.4.22 真机反馈：待处理页去歧义——默认收起的折叠块，讲清判断/运行/交互机制，并分清「待确认」「该一眼」。
@@ -1813,8 +1878,16 @@ function createWorkbenchUI(React) {
           h('p', null, '分数 ≥ 4 → 建议清理（显示）；≤ -2 → 建议保留（不显示）；中间 → 继续观察（显示）。'),
           h('p', null, '分数看这些：最后推送距今多久、库内价值标记（低/高）、有没有人工笔记、星标涨没涨、收藏多久。'),
           h('p', null, '每张卡 = 结论 + 依据（带数字）+ 最强反方 + 净判断 + 我不确定。'),
-          h('p', null, '这一页不给一键取消：要动星标，点右边的 GitHub 自己去点，回来刷新星标就会消失。'),
+          h('p', null, '这一页不给一键取消：要动星标，点卡片上的「去 GitHub 取消星标」自己去点，回来刷新星标就会消失。'),
           h('p', { className: 'w-muted' }, '名字别混：「待确认」在 Stars 收藏页统计条，指你还没评定的仓（评定状态）；「作者设只读/掉星」在收藏页的视图分段里，指作者把仓库设为只读、不再更新（GitHub 上叫 Archived）或明显掉星的仓，有这类变化才列出、不按天数催。')))
+    }
+
+    function sugGroupHead(label, n, why) {
+      return [
+        h('strong', { className: 'gs-sug-gname' }, label),
+        h('span', { className: 'gs-sug-gn', title: label + ' ' + n + ' 个' }, String(n)),
+        h('span', { className: 'gs-sug-gwhy' }, why),
+      ]
     }
 
     function SuggestPage(props) {
@@ -1823,7 +1896,9 @@ function createWorkbenchUI(React) {
       const hist = (vm.suggestions || []).filter(function (s) {
         return ['proposed', 'agreed', 'postponed'].indexOf(s.status) >= 0
       })
-      const note = '这一页只给判断依据，不提供任何一键取消。要动某个仓的星标，点它右边的 GitHub 自己去点，回来后刷新星标，它就会从列表里消失。'
+      const cleanRows = rows.filter(function (c) { return c && c.verdict === 'clean' })
+      const watchRows = rows.filter(function (c) { return !(c && c.verdict === 'clean') })
+      const note = '这一页只给判断依据，不提供任何一键取消。要动星标：点卡片上的「去 GitHub 取消星标」，在 GitHub 里自己点，回来后刷新星标，它就会从列表里消失。'
       if (!rows.length) {
         return h('div', null,
           h(SuggestHelp),
@@ -1835,10 +1910,20 @@ function createWorkbenchUI(React) {
           hist.length ? h('p', { className: 'w-muted', style: { padding: '0 18px 16px' } }, '另有 ' + hist.length + ' 条旧建议记录（只读保留，不再提供操作按钮）。') : null,
           h('p', { className: 'w-muted', style: { padding: '0 18px 16px' } }, note))
       }
-      return h('div', null,
+      return h('div', { className: 'gs-sug' },
         h(SuggestHelp),
-        h('p', { className: 'w-muted', style: { padding: '0 18px 4px' } }, note),
-        rows.map(function (c) { return h(PendingCard, { key: c.full_name, c: c }) }))
+        h('p', { className: 'gs-sug-note' }, note),
+        cleanRows.length
+          ? h('section', { className: 'gs-sug-group gs-sug-gclean' },
+              h('div', { className: 'gs-sug-ghead' }, sugGroupHead('建议清理', cleanRows.length, '打分 ≥ 4：久没推送、价值标记低、星标不涨')),
+              cleanRows.map(function (c) { return h(PendingCard, { key: c.full_name, c: c }) }))
+          : null,
+        watchRows.length
+          ? h('details', { className: 'gs-sug-group gs-sug-gwatch', open: cleanRows.length ? undefined : true },
+              h('summary', { className: 'gs-sug-ghead' }, sugGroupHead('继续观察', watchRows.length, '证据两边都有，再攒一次快照再判')),
+              watchRows.map(function (c) { return h(PendingCard, { key: c.full_name, c: c }) }))
+          : null,
+        h('p', { className: 'gs-sug-foot w-muted' }, '每张卡的「我不确定」里都有一条共通的：' + SUG_UNSURE_COMMON + '。'))
     }
 
     // D8-18-10（诉求 5）／D2：本页回答「数据对不对、参数在哪调」。
@@ -2879,7 +2964,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, BrandMark: BrandMark, WorkbenchIcon: WorkbenchIcon, Page: Page, OwnedFetchButton: W.OwnedFetchButton, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, freshLabelOf: freshLabelOf, subtitleOf: subtitleOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, AI_TAG_VOCAB_MAX: AI_TAG_VOCAB_MAX, AI_TAG_LATIN_MAX: AI_TAG_LATIN_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, aiTagLatinExamples: aiTagLatinExamples, buildAiTagPrompt: buildAiTagPrompt, importNewTags: importNewTags, tagVocabRequest: tagVocabRequest, jumpToChat: jumpToChat },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, BrandMark: BrandMark, WorkbenchIcon: WorkbenchIcon, Page: Page, OwnedFetchButton: W.OwnedFetchButton, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, freshLabelOf: freshLabelOf, subtitleOf: subtitleOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, AI_TAG_VOCAB_MAX: AI_TAG_VOCAB_MAX, AI_TAG_LATIN_MAX: AI_TAG_LATIN_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, aiTagLatinExamples: aiTagLatinExamples, buildAiTagPrompt: buildAiTagPrompt, importNewTags: importNewTags, tagVocabRequest: tagVocabRequest, sugUnsureParts: sugUnsureParts, sugJudgeText: sugJudgeText, SUG_UNSURE_COMMON: SUG_UNSURE_COMMON, jumpToChat: jumpToChat },
     })
     return module.exports
   },
