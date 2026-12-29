@@ -150,7 +150,6 @@ window.__ModuleLoader__.load({
     .dshw.gs-page .w-heading h1{display:inline-flex;align-items:center}
     .dshw.gs-page .w-heading .w-subtitle{margin:0 0 0 auto!important;font-size:13px;line-height:1.5;white-space:nowrap}
     .dshw .gs-views{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft);flex-wrap:wrap}
-    .dshw .gs-views-label{padding:0 4px 0 4px;white-space:nowrap}
     .dshw .gs-viewbtn{appearance:none;border:0;background:transparent;color:var(--w-muted);font:inherit;font-size:12px;line-height:1.4;padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap}
     .dshw .gs-viewbtn:hover{color:var(--w-text)}
     .dshw .gs-viewbtn:focus-visible{outline:2px solid var(--w-accent);outline-offset:1px}
@@ -291,7 +290,7 @@ function createWorkbenchUI(React) {
   }
   // v0.4.23：抓取自有仓按钮挪到页头右上角（只在「我的仓库」页签出现）；状态与请求由 Page 持有
   function OwnedFetchButton(props) {
-    return h(Button, { icon: 'refresh', variant: 'ghost', disabled: !!props.busy, onClick: props.onClick, title: '联网读取你自己的仓库（含私有仓；只读 GET）' }, props.busy ? '抓取中…' : '抓取自有仓')
+    return h(Button, { icon: 'refresh', disabled: !!props.busy, onClick: props.onClick, title: '联网读取你自己的仓库（含私有仓；只读 GET）' }, props.busy ? '抓取中…' : '抓取自有仓')
   }
   function Page({ title, subtitle, actions, children, workbench = false, className, rootRef, ...props }) {
     return h('section', { ...props, ref: rootRef, className: cx('dshw', 'w-page', className), 'data-main': workbench ? 'true' : 'false' },
@@ -1368,18 +1367,17 @@ function createWorkbenchUI(React) {
         freshLabel,
         h('span', { className: 'gs-vsep', 'aria-hidden': 'true' }),
         h('div', { className: 'gs-views', role: 'group', 'aria-label': '看哪些仓库' },
-          h('span', { className: 'w-muted gs-views-label' }, '看：'),
           viewBtn('all', '全部', '显示全部收藏的仓库'),
           pendingCount > 0 ? viewBtn('pending', '清理建议 ' + pendingCount, '本地打分给出「建议清理」或「继续观察」的仓库（点「清理建议」页签看每张卡的依据）') : null,
-          settle && settle.total > 0 ? viewBtn('settle', '已归档/掉星 ' + settle.total, '被作者归档（GitHub 上设为只读、不再更新）、或比上次快照明显掉星的仓库（只在有这类变化时列出，不按天数催）') : null,
+          settle && settle.total > 0 ? viewBtn('settle', '作者设只读/掉星 ' + settle.total, '作者把仓库设为只读、不再更新（GitHub 上叫 Archived），或比上次快照明显掉星的仓库（只在有这类变化时列出，不按天数催）') : null,
           org.total > 0 ? viewBtn('organize', '没写用途 ' + org.total, '还没写「打算用来做什么」的仓库；不主动催，只在你自己点的时候列') : null),
         refreshMsg)
       const settlePanel = settleOnly && settleItems.length
         ? h('div', { className: 'gs-settle-panel' },
             h('div', { className: 'gs-settle-head' },
               (settleHint ? settleHint + ' · ' : '')
-              + '最近有变化：已归档 ' + Number((settle.summary && settle.summary.archived) || 0) + ' · 掉星 ' + Number((settle.summary && settle.summary.dropped) || 0)
-              + '（归档＝作者把仓库设为只读、不再更新；点仓库名查看，点「忽略这次」不再提醒它）'),
+              + '最近有变化：作者设只读 ' + Number((settle.summary && settle.summary.archived) || 0) + ' · 掉星 ' + Number((settle.summary && settle.summary.dropped) || 0)
+              + '（作者设只读＝作者把仓库设为只读、不再更新，GitHub 上叫 Archived；点仓库名查看，点「忽略这次」不再提醒它）'),
             settleItems.map(function (it) {
             return h('div', { key: it.repo_id, className: 'gs-settle-item' },
               h('button', {
@@ -1727,7 +1725,7 @@ function createWorkbenchUI(React) {
           h('p', null, '分数看这些：最后推送距今多久、库内价值标记（低/高）、有没有人工笔记、星标涨没涨、收藏多久。'),
           h('p', null, '每张卡 = 结论 + 依据（带数字）+ 最强反方 + 净判断 + 我不确定。'),
           h('p', null, '这一页不给一键取消：要动星标，点右边的 GitHub 自己去点，回来刷新星标就会消失。'),
-          h('p', { className: 'w-muted' }, '名字别混：「待确认」在 Stars 收藏页统计条，指你还没评定的仓（评定状态）；「已归档/掉星」在收藏页的「看：」分段里，指被作者归档（GitHub 上设为只读、不再更新）或明显掉星的仓，有这类变化才列出、不按天数催。')))
+          h('p', { className: 'w-muted' }, '名字别混：「待确认」在 Stars 收藏页统计条，指你还没评定的仓（评定状态）；「作者设只读/掉星」在收藏页的视图分段里，指作者把仓库设为只读、不再更新（GitHub 上叫 Archived）或明显掉星的仓，有这类变化才列出、不按天数催。')))
     }
 
     function SuggestPage(props) {

@@ -99,7 +99,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   eq(bars.length, 1, 'B4 整页只有一条动作行')
   const barText = textOf(bars[0]).join('|')
   ok(barText.includes('刷新星标'), 'B5 动作行里有刷新星标')
-  ok(barText.includes('已归档/掉星 2'), 'B6 视图分段里有「已归档/掉星 2」（去抽象改名 + 归档带自解释）')
+  ok(barText.includes('作者设只读/掉星 2'), 'B6 视图分段里有「作者设只读/掉星 2」（去抽象、去「归档」词）')
   ok(barText.includes('没写用途 5'), 'B7 视图分段里有「没写用途 5」')
   // 刷新星标按钮的直接父节点就是动作条（不再另起一行）
   const refreshBtn = findAll(bars[0], (n) => textOf(n).join('') === '刷新星标')[0]
@@ -203,7 +203,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   ok(/flex-wrap:wrap/.test(SRC) && SRC.includes('.gs-actionbar{'), 'F3 动作行允许换行（窄窗不挤爆）')
   ok(SRC.includes('.gs-stars>.w-actions,.gs-stars>.w-toolbar{flex-shrink:0}'), 'F4 矮窗防塌 CSS 仍在')
   // 不因为改名把「归档/掉星」入口丢了
-  ok(SRC.includes('已归档/掉星 '), 'F5 已归档/掉星入口仍在（由「该一眼」改名）')
+  ok(SRC.includes('作者设只读/掉星 '), 'F5 作者设只读/掉星入口仍在（由「该一眼」改名）')
   // 动作条里不出现「整理用途」旧词
   ok(!textOf(mkStars({ settle: { total: 1, items: [], organize: { total: 1, ids: [] }, summary: { hint: '' } } })).join('').includes('整理用途'), 'F6 渲染结果里没有旧词')
 }

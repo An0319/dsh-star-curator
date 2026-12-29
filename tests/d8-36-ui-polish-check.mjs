@@ -3,7 +3,7 @@
  *   1) 页头：标题往上移、描述不再独占一行（同行靠右）、加小标（复用 icon.svg 形状）；不新画 Logo
  *   2) 「抓取自有仓」从列表上方独占一行 → 页头右上角（只在「我的仓库」页签出现）
  *   3) Stars 动作条：刷新/更新时间留左边；「看哪些」收进互斥分段：全部｜清理建议 N｜归档/掉星 N｜没写用途 N
- *      文案去抽象（「待处理」→「清理建议」、「该一眼」→「归档/掉星」）；删掉动作条里重复的「归档 N · 掉星 M」摘要
+ *      文案去抽象（「待处理」→「清理建议」、「该一眼」→「作者设只读/掉星」）；删掉动作条里重复的摘要；分段不带「看：」标签
  *   4) 「导入 CSV」不常放 → 收进工具条最右的「更多」菜单
  *   5) 标签栏「展开全部 N 个」钉在同行最右（不再另起一行）
  *   6) AI 标签本轮只动文案指向（更多 → 导入 CSV），细节不动
@@ -92,11 +92,11 @@ const vmBase = () => ({
   pending: [{ repo_id: 2, full_name: 'b/two', verdict: 'clean' }],
   settle: {
     total: 2, ids: [1, 3], items: [
-      { repo_id: 1, full_name: 'a/one', detail: ['仓库已被作者归档'], reasons: ['archived'] },
+      { repo_id: 1, full_name: 'a/one', detail: ['作者已把仓库设为只读、不再更新（GitHub 上叫 Archived）'], reasons: ['archived'] },
       { repo_id: 3, full_name: 'c/three', detail: ['比上次快照掉星 5'], reasons: ['dropped'] },
     ],
     organize: { total: 2, ids: [1, 2] },
-    summary: { archived: 1, dropped: 1, text: '该看一眼 2 个（归档 1 · 掉星 1）', hint: '' },
+    summary: { archived: 1, dropped: 1, text: '有变化 2 个（作者设只读 1 · 掉星 1）', hint: '' },
   },
   sync: { state: 'fresh', last_ok_at: '2026-12-26T12:49:50Z' },
 })
@@ -138,6 +138,8 @@ const mkProps = (extra = {}) => ({
   const btn = findAll(b, (n) => n.type === 'button')[0]
   ok(!!btn && textOf(btn).join('') === '抓取自有仓', 'B1 按钮文案「抓取自有仓」')
   ok(btn && !btn.props.disabled && typeof btn.props.onClick === 'function', 'B2 空闲时可点')
+  ok(!/OwnedFetchButton[\s\S]{0,160}variant: 'ghost'/.test(SRC) && !SRC.includes("icon: 'refresh', variant: 'ghost'"), 'B2b 按钮带边框（不是透明 ghost，维护者：应该配个小框）')
+  ok(/h\(Button, \{ icon: 'refresh', disabled: !!props\.busy/.test(SRC), 'B2c 走套件标准按钮（有底有框）')
   has(String(btn.props.title), '只读 GET', 'B3 悬停说清是只读 GET')
   const bb = findAll(T.OwnedFetchButton({ busy: true }), (n) => n.type === 'button')[0]
   eq(textOf(bb).join(''), '抓取中…', 'B4 抓取中显示「抓取中…」')
@@ -165,10 +167,12 @@ const mkProps = (extra = {}) => ({
   const bar = byCls(tree, 'gs-actionbar')[0]
   const bt = textOf(bar).join('|')
   has(bt, '刷新星标', 'C1 动作条有刷新星标')
-  has(bt, '看：', 'C2 有「看：」分组标签（说明这组是视图切换）')
+  hasNot(bt, '看：', 'C2 分段前不再挂「看：」标签（维护者：没必要）')
+  eq(byCls(bar, 'gs-views')[0].props['aria-label'], '看哪些仓库', 'C2b 读屏仍能读出这组是「看哪些仓库」')
   has(bt, '全部', 'C3 有「全部」可回')
   has(bt, '清理建议 1', 'C4 视图「清理建议 N」')
-  has(bt, '已归档/掉星 2', 'C5 视图「已归档/掉星 N」（具体说法）')
+  has(bt, '作者设只读/掉星 2', 'C5 视图「作者设只读/掉星 N」（具体说法，不用「归档」）')
+  hasNot(bt, '归档', 'C5b 视图里不出现「归档」二字')
   has(bt, '没写用途 2', 'C6 视图「没写用途 N」')
   hasNot(bt, '只看待处理', 'C7 不再出现「只看待处理」')
   hasNot(bt, '该一眼', 'C8 动作条不再出现抽象词「该一眼」')
@@ -202,7 +206,7 @@ const mkProps = (extra = {}) => ({
   hasNot(textOf(row).join('|'), '待处理', 'C23 行内徽标不再写「待处理」')
   has(String(findAll(row, (n) => String((n.props && n.props.className) || '').includes('gs-badge-pending'))[0].props.title), '清理建议', 'C24 徽标悬停说清含义')
   const help = textOf(T.SuggestPage({ vm: { pending: [] } })).join('|')
-  has(help, '「已归档/掉星」在收藏页的「看：」分段里', 'C25 折叠说明同步新名字')
+  has(help, '「作者设只读/掉星」在收藏页的视图分段里', 'C25 折叠说明同步新名字')
   hasNot(help, '该一眼', 'C26 折叠说明不再提「该一眼」')
 }
 
@@ -227,11 +231,12 @@ const mkProps = (extra = {}) => ({
   ok(String(on.props.className).includes('gs-view-on') && on.props['aria-pressed'] === true, 'D3 选中 chip 高亮 + 按下态')
   ok(byCls(tree, 'gs-view-on').length === 1 && !textOf(byCls(tree, 'gs-actionbar')[0]).join('|').includes('取消筛选'), 'D4 同一时刻只有一个视图高亮（无「取消筛选：」前缀按钮）')
 
-  tree = click('已归档/掉星 2')
+  tree = click('作者设只读/掉星 2')
   tx = textOf(tree).join('|')
-  ok(tx.includes('a/one') && tx.includes('c/three') && !tx.includes('b/two'), 'D5 点「已归档/掉星 2」→ 只剩已归档/掉星的仓（互斥切换）')
-  has(tx, '最近有变化：已归档 1 · 掉星 1', 'D6 面板顶部显示「已归档 N · 掉星 M」明细')
-  has(tx, '归档＝作者把仓库设为只读、不再更新', 'D6b 面板写明「归档」是什么意思')
+  ok(tx.includes('a/one') && tx.includes('c/three') && !tx.includes('b/two'), 'D5 点「作者设只读/掉星 2」→ 只剩作者设只读/掉星的仓（互斥切换）')
+  has(tx, '最近有变化：作者设只读 1 · 掉星 1', 'D6 面板顶部显示「作者设只读 N · 掉星 M」明细')
+  has(tx, '作者设只读＝作者把仓库设为只读、不再更新，GitHub 上叫 Archived', 'D6b 面板写明「作者设只读」是什么意思')
+  hasNot(tx, '归档', 'D6c 面板里不出现「归档」二字')
   const ig = btnByText(tree, '忽略这次')
   ok(!!ig, 'D7 每条仍带「忽略这次」')
   const ignored = []
