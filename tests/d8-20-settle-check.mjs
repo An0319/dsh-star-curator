@@ -177,9 +177,9 @@ function main() {
     ok(src.includes('/dsh-star-curator/settle/mute'), 'index 缺静音路由')
     ok(/\bsettle,\s*\n?\s*\}\)/.test(src) || src.includes('settle,') && src.includes('pendingAt'), 'list 返回里没有 settle 字段')
   })
-  check('前端有「该看一眼」「没写用途」「忽略这次」入口（不新增页签）', () => {
+  check('前端有「已归档/掉星」「没写用途」「忽略这次」入口（不新增页签）', () => {
     const src = readFileSync(join(HERE, '..', 'client.js'), 'utf8')
-    ok(src.includes('该看一眼'), '前端缺入口文案')
+    ok(src.includes('已归档/掉星 '), '前端缺「已归档/掉星」入口（由「该一眼」改名）')
     ok(src.includes('没写用途 '), '前端缺「没写用途」入口（v0.4.22 由「整理用途」改名，维护者看不懂原词）')
     ok(src.includes('忽略这次'), '前端缺「忽略这次」按钮')
   })

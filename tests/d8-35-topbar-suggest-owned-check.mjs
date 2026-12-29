@@ -168,7 +168,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   has(all, '结论 + 依据（带数字）+ 最强反方 + 净判断 + 我不确定', 'B15 讲清卡片五段')
   has(all, '不给一键取消', 'B16 讲清交互边界（仍不给一键取消）')
   has(all, '「待确认」在 Stars 收藏页统计条，指你还没评定的仓（评定状态）', 'B17 分清「待确认」')
-  has(all, '「该一眼」在收藏页动作条，指最近有客观变化（作者归档 / 明显掉星）的仓，事件驱动、不按天催', 'B18 分清「该一眼」')
+  has(all, '「已归档/掉星」在收藏页的「看：」分段里，指被作者归档（GitHub 上设为只读、不再更新）或明显掉星的仓，有这类变化才列出、不按天数催', 'B18 分清「已归档/掉星」（由「该一眼」改名）')
   const pageText = textOf(tree).join('|')
   has(pageText, '建议清理', 'B19 卡片仍在')
   has(pageText, '这一页只给判断依据，不提供任何一键取消', 'B20 原有短说明仍在')
@@ -305,8 +305,8 @@ try {
   ok(SRC.includes("const pendingNum = Object.keys(pendingMap).length") && SRC.includes('count: (pendingNum || suggestionsCount) || undefined'), 'D4 页签计数仍取 pendingNum（接线修好后恢复显示）')
   const stars = T.StarsPage({ vm: vmReal, pendingMap: pm, pendingCount: 1 })
   const st = textOf(stars).join('|')
-  has(st, '只看待处理 1', 'D5 动作条出现「只看待处理 N」')
-  has(st, '待处理', 'D6 收藏页行内待处理标记恢复')
+  has(st, '清理建议 1', 'D5 视图分段出现「清理建议 N」（v0.4.23 由「只看待处理」改名）')
+  has(st, '清理建议', 'D6 收藏页行内清理建议标记恢复')
   // 真机返回形态核对：/list 不返回 facts，只有 groups[].items（源码护栏）
   ok(!/return \{[\s\S]*?\bfacts\b[\s\S]*?\}/.test('') && !SRC.includes('vm && vm.facts'), 'D7 客户端不再依赖不存在的 vm.facts')
 }

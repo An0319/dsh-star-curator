@@ -87,7 +87,7 @@ const mkStars = (extra = {}) => T.StarsPage({
 {
   ok(!/const refreshBar\b/.test(SRC) && !/const settleBar\b/.test(SRC), 'B1 旧的 refreshBar / settleBar 两行已撤')
   ok(SRC.includes("className: 'w-actions gs-actionbar'"), 'B2 只有一条 gs-actionbar 动作行')
-  ok(SRC.includes('refreshBtn') && SRC.includes('pendingBtn') && SRC.includes('refreshMsg'), 'B3 刷新按钮/只看待处理/结果提示都在动作条里')
+  ok(SRC.includes('refreshBtn') && SRC.includes('viewBtn') && SRC.includes('refreshMsg') && SRC.includes("className: 'gs-views'"), 'B3 刷新按钮 / 视图分段 / 结果提示都在动作条里')
 
   const tree = mkStars({
     settle: {
@@ -99,8 +99,8 @@ const mkStars = (extra = {}) => T.StarsPage({
   eq(bars.length, 1, 'B4 整页只有一条动作行')
   const barText = textOf(bars[0]).join('|')
   ok(barText.includes('刷新星标'), 'B5 动作行里有刷新星标')
-  ok(barText.includes('该看一眼 2 个'), 'B6 动作行里有该看一眼')
-  ok(barText.includes('没写用途 5 个'), 'B7 动作行里有没写用途')
+  ok(barText.includes('已归档/掉星 2'), 'B6 视图分段里有「已归档/掉星 2」（去抽象改名 + 归档带自解释）')
+  ok(barText.includes('没写用途 5'), 'B7 视图分段里有「没写用途 5」')
   // 刷新星标按钮的直接父节点就是动作条（不再另起一行）
   const refreshBtn = findAll(bars[0], (n) => textOf(n).join('') === '刷新星标')[0]
   ok(!!refreshBtn, 'B8 动作行里能定位到刷新按钮节点')
@@ -116,12 +116,13 @@ const mkStars = (extra = {}) => T.StarsPage({
 {
   ok(!SRC.includes('整理用途'), 'C1 源码里不再出现看不懂的「整理用途」')
   ok(SRC.includes("'没写用途 '"), 'C2 新标签为「没写用途 N 个」')
-  ok(SRC.includes('点一下只看还没写「打算用来做什么」的仓库'), 'C3 悬停说明点明是「打算用来做什么」')
-  ok(SRC.includes('取消筛选：'), 'C4 选中后按钮明示可取消筛选')
+  ok(SRC.includes('还没写「打算用来做什么」的仓库；不主动催，只在你自己点的时候列'), 'C3 悬停说明点明是「打算用来做什么」')
+  ok(SRC.includes("'aria-pressed': on") && SRC.includes("' gs-view-on'") && SRC.includes("viewBtn('all', '全部'"), 'C4 视图分段互斥单选：aria-pressed + 选中底色 + 有「全部」可回')
   const tree = mkStars({ settle: { total: 0, items: [], organize: { total: 7, ids: [1] }, summary: { text: '', hint: '没有需要看的' } } })
   const bar = findAll(tree, (n) => n.type === 'div' && String(n.props && n.props.className || '').includes('gs-actionbar'))[0]
   const t = textOf(bar).join('|')
-  ok(t.includes('没写用途 7 个') && t.includes('没有需要看的'), 'C5 渲染出「没写用途 7 个」与提示')
+  ok(t.includes('没写用途 7'), 'C5 视图分段里渲染出「没写用途 7」')
+  ok(!t.includes('没有需要看的'), 'C5b 动作条不再重复「该看一眼」摘要文案（挪进该视图面板顶部）')
 }
 
 // ── D. 标签收起 / 展开 ──
@@ -157,11 +158,13 @@ const mkStars = (extra = {}) => T.StarsPage({
   const tree = mkStars({ tagIndex: tags })
   const bar = findAll(tree, (n) => n.type === 'div' && String(n.props && n.props.className || '').includes('gs-tagbar'))[0]
   ok(!!bar, 'D19 渲染出标签栏')
-  const kids = (bar && bar.children) || []
-  const chips = kids.filter((k) => k && k.type === 'button' && String(k.props && k.props.className || '').includes('gs-tagfilter') && textOf(k).join('') !== '全部')
+  const chipsBox = findAll(bar, (n) => n.type === 'div' && String(n.props && n.props.className || '').includes('gs-tagchips'))[0]
+  ok(!!chipsBox, 'D19a 标签 chip 在自己的容器里（只有它换行/滚动，展开按钮不被挤走）')
+  const chips = ((chipsBox && chipsBox.children) || []).filter((k) => k && k.type === 'button' && String(k.props && k.props.className || '').includes('gs-tagfilter') && textOf(k).join('') !== '全部')
   eq(chips.length, 12, 'D20 渲染默认 12 个标签 chip')
-  const toggle = kids.filter((k) => k && k.type === 'button' && String(k.props && k.props.className || '').includes('gs-tagtoggle'))[0]
+  const toggle = ((bar && bar.children) || []).filter((k) => k && k.type === 'button' && String(k.props && k.props.className || '').includes('gs-tagtoggle'))[0]
   ok(!!toggle, 'D21 渲染出展开/收起按钮')
+  ok(!!chipsBox && !!toggle && bar.children.indexOf(chipsBox) < bar.children.indexOf(toggle), 'D21a 展开按钮排在 chip 容器之后（同一行最右）')
   eq(textOf(toggle).join(''), '展开全部 20 个', 'D22 按钮文案带总数')
   eq(toggle.props['aria-expanded'], false, 'D23 默认 aria-expanded=false')
   eq(toggle.props.type, 'button', 'D24 按钮不是 submit')
@@ -172,7 +175,8 @@ const mkStars = (extra = {}) => T.StarsPage({
   const tog2 = ((bar2 && bar2.children) || []).filter((k) => k && k.type === 'button' && String(k.props && k.props.className || '').includes('gs-tagtoggle'))
   eq(tog2.length, 0, 'D25 标签少时不出现展开按钮')
   ok(SRC.includes('.gs-tagtoggle{') && SRC.includes('.gs-actionbar{'), 'D26 新样式已定义')
-  ok(SRC.includes('.gs-tagbar-open{max-height:none}') && SRC.includes("' gs-tagbar-open'"), 'D27 展开后标签栏不再被 120px 高度截住（收起按钮始终够得着）')
+  ok(SRC.includes('.gs-tagbar-open .gs-tagchips{max-height:none}') && SRC.includes("' gs-tagbar-open'"), 'D27 展开后 chip 容器不再被 120px 高度截住（收起按钮始终够得着）')
+  ok(SRC.includes('.gs-tagbar{flex-wrap:nowrap') && SRC.includes('.gs-tagtoggle{flex:0 0 auto;margin-left:auto'), 'D28 标签栏单行不换行 + 展开按钮钉在最右（v0.4.23）')
 }
 
 // ── E. 数据与健康「说明」更新 ──
@@ -198,8 +202,8 @@ const mkStars = (extra = {}) => T.StarsPage({
   ok(/aria-expanded/.test(SRC), 'F2 展开按钮有 aria-expanded')
   ok(/flex-wrap:wrap/.test(SRC) && SRC.includes('.gs-actionbar{'), 'F3 动作行允许换行（窄窗不挤爆）')
   ok(SRC.includes('.gs-stars>.w-actions,.gs-stars>.w-toolbar{flex-shrink:0}'), 'F4 矮窗防塌 CSS 仍在')
-  // 不因为改名把「该看一眼」丢了
-  ok(SRC.includes('该看一眼 '), 'F5 该一眼入口仍在')
+  // 不因为改名把「归档/掉星」入口丢了
+  ok(SRC.includes('已归档/掉星 '), 'F5 已归档/掉星入口仍在（由「该一眼」改名）')
   // 动作条里不出现「整理用途」旧词
   ok(!textOf(mkStars({ settle: { total: 1, items: [], organize: { total: 1, ids: [] }, summary: { hint: '' } } })).join('').includes('整理用途'), 'F6 渲染结果里没有旧词')
 }

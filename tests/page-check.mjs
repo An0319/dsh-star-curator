@@ -80,7 +80,7 @@ function devTest() {
   // Page 四 tab
   const page = T.Page({ onClose() {} })
   const tx = texts(page)
-  for (const t of ['我的仓库', 'Stars 收藏', '待处理', '数据与健康']) check(dev, 'tab ' + t, tx.includes(t), tx.join('|'))
+  for (const t of ['我的仓库', 'Stars 收藏', '清理建议', '数据与健康']) check(dev, 'tab ' + t, tx.includes(t), tx.join('|'))
   // Owned
   const owned = T.OwnedPage({ vm: { owned: [{ repo_id: 1, full_name: 'An0319/OmniNexus', visibility: 'public' }] } })
   const ot = texts(owned)
@@ -237,10 +237,10 @@ function devTest() {
   const pended = T.StarsPage({ vm: pendVm, pendingMap: { 10: true }, pendingCount: 1 })
   const pendedTxt = texts(pended).join('|')
   check(dev, 'stars page keeps pending repos visible', pendedTxt.includes('p/q'), pendedTxt)
-  check(dev, 'stars page marks pending rows', pendedTxt.includes('待处理'), pendedTxt)
+  check(dev, 'stars page marks pending rows', pendedTxt.includes('清理建议'), pendedTxt)
   check(dev, 'pending row gets its own class',
     /props\.pending \? ' gs-row-pending'/.test(SRC))
-  check(dev, 'only-pending toggle carries its count', pendedTxt.includes('只看待处理 1'), pendedTxt)
+  check(dev, 'only-pending view carries its count', pendedTxt.includes('清理建议 1'), pendedTxt)
   check(dev, 'stars tab count stays the full total (no hidden subtraction)',
     /id: 'stars', label: 'Stars 收藏', count: vm \? Number\(vm\.total \|\| 0\)/.test(SRC) && !/Number\(vm\.total \|\| 0\) - pendingNum/.test(SRC))
   check(dev, 'pending marks come from dialectic cards, not the empty suggestions table',

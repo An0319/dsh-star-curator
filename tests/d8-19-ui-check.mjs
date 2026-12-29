@@ -138,14 +138,21 @@ for (const r of ['/dsh-star-curator/auth', '/dsh-star-curator/auth/set', '/dsh-s
 
 // —— 私有仓抓取入口（D8-19-8 必须能从界面触发，不能只在库里有函数）
 const emptyOwned = T.OwnedPage({ vm: { owned: [] } })
-const emptyOwnedBtns = buttons(emptyOwned)
-check('空态也有「抓取自有仓」按钮（否则新用户没法抓）',
-  emptyOwnedBtns.some((b) => texts(b).join('').includes('抓取自有仓')), emptyOwnedBtns.length)
+check('空态提示指向页头右上角的抓取按钮',
+  texts(emptyOwned).join('|').includes('点右上角「抓取自有仓」'), texts(emptyOwned).join('|'))
+const fetchBtn = T.OwnedFetchButton({ busy: false, onClick() {} })
+check('「抓取自有仓」按钮存在（空态/有数据都常驻页头，不随列表变化）',
+  buttons(fetchBtn).some((b) => texts(b).join('').includes('抓取自有仓')), buttons(fetchBtn).length)
+check('抓取中按钮显示「抓取中…」并禁用', (() => {
+  const busyBtn = buttons(T.OwnedFetchButton({ busy: true }))[0]
+  return texts(busyBtn).join('').includes('抓取中…') && busyBtn.props.disabled === true
+})())
 const fullOwned = T.OwnedPage({ vm: { owned: [{ repo_id: 9, full_name: 'a/b', visibility: 'public' }] } })
-check('有数据时也能点「抓取自有仓」',
-  buttons(fullOwned).some((b) => texts(b).join('').includes('抓取自有仓')))
-check('抓取按钮接的是宿主路由（onOwnedFetch → /owned/fetch）',
-  SRC.includes('onOwnedFetch') && SRC.includes("post('/dsh-star-curator/owned/fetch')"))
+check('有数据时页头按钮仍可点（由 Page 按页签渲染，不在列表里重复一份按钮）',
+  SRC.includes("tab === 'owned' ? h(W.OwnedFetchButton") && SRC.includes('onClick: doOwnedFetch')
+  && !buttons(fullOwned).some((b) => texts(b).join('').includes('抓取自有仓')))
+check('抓取按钮接的是宿主路由（doOwnedFetch → /owned/fetch）',
+  SRC.includes('doOwnedFetch') && SRC.includes("post('/dsh-star-curator/owned/fetch')"))
 
 // —— 刷新星标入口（D8-20-1：趋势的地基，必须能一键触发）
 const starsPage = T.StarsPage({ vm: { total: 1, groups: [], all: [], pending: [] }, onRefresh: () => Promise.resolve({ summary: '已刷新' }) })

@@ -101,7 +101,7 @@ const eq = (a, b, m) => ok(a === b, m + '（期望 ' + JSON.stringify(b) + ' 实
 {
   ok(!/refresh_owned_repos/.test(SRC), 'B6-1 client.js 不再提 refresh_owned_repos.py')
   ok(!/refresh_owned_repos/.test(README), 'B6-2 README 不再提 refresh_owned_repos.py')
-  ok(SRC.includes('点上方「抓取自有仓」') && SRC.includes('再点「抓取自有仓」就会同步进来'), 'B6-3 文案指向面板已有按钮')
+  ok(SRC.includes('点右上角「抓取自有仓」') && SRC.includes('再点右上角「抓取自有仓」就会同步进来'), 'B6-3 文案指向页头右上角已有按钮')
   ok(/owned\/fetch/.test(README), 'B6-4 README 写明字段来源是 /owned/fetch')
 }
 

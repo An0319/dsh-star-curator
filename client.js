@@ -127,8 +127,11 @@ window.__ModuleLoader__.load({
     .dshw .gs-tagbar{position:sticky;top:0;z-index:1;background:var(--w-bg);padding:6px 0 10px;border-bottom:1px solid var(--w-border);gap:6px}
     .dshw .gs-tagfilter.gs-tagon{background:var(--w-selected);border-color:var(--w-accent);color:var(--w-accent);font-weight:600}
     .dshw .gs-tagsearch{font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--w-border);background:var(--w-bg);color:var(--w-text);width:170px;flex:0 0 auto}
-    .dshw .gs-tagbar{flex-wrap:wrap;max-height:120px;overflow:auto}
-    .dshw .gs-tagbar-open{max-height:none}
+    .dshw .gs-tagbar{flex-wrap:nowrap;align-items:flex-start}
+    .dshw .gs-tagchips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0;max-height:120px;overflow:auto}
+    .dshw .gs-tagbar-open .gs-tagchips{max-height:none}
+    .dshw .gs-tagbar-label{flex:none}
+    .dshw .gs-tagtoggle{flex:0 0 auto;margin-left:auto;align-self:flex-start}
     .dshw .gs-settle-panel{margin:8px 18px 0;padding:8px 10px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft)}
     .dshw .gs-settle-item{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;flex-wrap:wrap}
     .dshw .gs-settle-name{font:inherit;font-weight:600;background:none;border:0;color:var(--w-text);cursor:pointer;padding:0}
@@ -140,6 +143,31 @@ window.__ModuleLoader__.load({
     .dshw .gs-actionbar{flex-wrap:wrap;align-items:center;gap:8px}
     /* v0.4.22 真机反馈：顶栏精简——新鲜度改成刷新按钮旁短标签；待处理页加可折叠机制说明 */
     .dshw .gs-fresh-label{font-size:12px;white-space:nowrap;cursor:default}
+    /* v0.4.23 真机反馈第一批：页头收紧（标题上移 + 描述同行靠右 + 小标）；视图分段；更多菜单；提示行 */
+    .dshw.gs-page[data-main=true]{padding-top:calc(12px + var(--dsh-frame-top-clearance,0px))}
+    .dshw.gs-page .w-page-header{align-items:center;gap:10px 16px;padding-bottom:10px}
+    .dshw.gs-page .w-heading{display:flex;align-items:baseline;gap:6px 12px;flex:1 1 auto;min-width:0;flex-wrap:wrap}
+    .dshw.gs-page .w-heading h1{display:inline-flex;align-items:center}
+    .dshw.gs-page .w-heading .w-subtitle{margin:0 0 0 auto!important;font-size:13px;line-height:1.5;white-space:nowrap}
+    .dshw .gs-title{display:inline-flex;align-items:center;gap:8px}
+    .dshw .gs-brand{display:inline-flex;align-items:center;flex:none}
+    .dshw .gs-views{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft);flex-wrap:wrap}
+    .dshw .gs-views-label{padding:0 4px 0 4px;white-space:nowrap}
+    .dshw .gs-viewbtn{appearance:none;border:0;background:transparent;color:var(--w-muted);font:inherit;font-size:12px;line-height:1.4;padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap}
+    .dshw .gs-viewbtn:hover{color:var(--w-text)}
+    .dshw .gs-viewbtn:focus-visible{outline:2px solid var(--w-accent);outline-offset:1px}
+    .dshw .gs-view-on{background:var(--w-raised);color:var(--w-text);font-weight:600;box-shadow:0 0 0 1px var(--w-border)}
+    .dshw .gs-vsep{width:1px;height:18px;background:var(--w-border);flex:none}
+    .dshw .gs-more{position:relative;display:inline-block}
+    .dshw .gs-more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:8px 12px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft);color:var(--w-text);font-size:14px;font-weight:500;line-height:1.4;white-space:nowrap;user-select:none}
+    .dshw .gs-more>summary::-webkit-details-marker{display:none}
+    .dshw .gs-more>summary:hover{background:var(--w-raised)}
+    .dshw .gs-more>summary+*{margin-top:0}
+    .dshw .gs-moremenu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:150px;padding:4px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-bg)}
+    .dshw .gs-moreitem{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:6px 10px;border:0;border-radius:6px;background:transparent;color:var(--w-text);cursor:pointer;white-space:nowrap}
+    .dshw .gs-moreitem:hover{background:var(--w-soft)}
+    .dshw .gs-settle-head{font-size:12px;color:var(--w-muted);padding:0 0 4px}
+    .dshw .gs-owned-msg{padding:0 18px 8px}
     .dshw .gs-suggest-help{margin:6px 18px 4px;padding:6px 10px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft);font-size:12px;line-height:1.65}
     .dshw .gs-suggest-help summary{cursor:pointer;color:var(--w-muted);user-select:none}
     .dshw .gs-suggest-help-body p{margin:6px 0 0}
@@ -263,6 +291,17 @@ function createWorkbenchUI(React) {
   function IconButton({ label, icon, ...props }) {
     return h(Button, { ...props, icon, className: cx('w-icon-button', props.className), 'aria-label': label, title: label });
   }
+  // v0.4.23：页头小标——复用插件 icon.svg（蓝底白星）的矢量形状内联，不引外部资源、不新增文件
+  function BrandMark() {
+    return h('span', { className: 'gs-brand', 'aria-hidden': 'true' },
+      h('svg', { viewBox: '0 0 32 32', width: 20, height: 20, focusable: 'false' },
+        h('circle', { cx: 16, cy: 16, r: 13, fill: '#1f6feb' }),
+        h('path', { d: 'M16 8l2.4 5 5.6.6-4.2 3.8 1.2 5.5L16 20.8 11 22.9l1.2-5.5L8 13.6l5.6-.6z', fill: '#fff' })))
+  }
+  // v0.4.23：抓取自有仓按钮挪到页头右上角（只在「我的仓库」页签出现）；状态与请求由 Page 持有
+  function OwnedFetchButton(props) {
+    return h(Button, { icon: 'refresh', variant: 'ghost', disabled: !!props.busy, onClick: props.onClick, title: '联网读取你自己的仓库（含私有仓；只读 GET）' }, props.busy ? '抓取中…' : '抓取自有仓')
+  }
   function Page({ title, subtitle, actions, children, workbench = false, className, rootRef, ...props }) {
     return h('section', { ...props, ref: rootRef, className: cx('dshw', 'w-page', className), 'data-main': workbench ? 'true' : 'false' },
       h(Styles, { key: 'styles' }),
@@ -371,7 +410,7 @@ function createWorkbenchUI(React) {
 @media(prefers-reduced-motion:reduce){.dshw *,.dshw *:before{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 `;
   function Styles() { return h('style', null, styles); }
-  return { Icon, Button, IconButton, Page, Tabs, Status, Empty, Split, Row, Search, Switch, Dialog, Styles, register, styles };
+  return { Icon, Button, IconButton, BrandMark, OwnedFetchButton, Page, Tabs, Status, Empty, Split, Row, Search, Switch, Dialog, Styles, register, styles };
 }
 
     const h = React.createElement
@@ -798,26 +837,10 @@ function createWorkbenchUI(React) {
     function OwnedPage(props) {
       const rows = (props.vm && props.vm.owned) || []
       const xs = React.useState(null), selId = xs[0], setSel = xs[1]
-      // 抓取入口放在本页：私有仓只在这里出现，抓取按钮跟着它走，不散落
-      const owS = React.useState({ busy: false, msg: '' }), ow = owS[0], owSet = owS[1]
-      function ownedFetch() {
-        if (typeof props.onOwnedFetch !== 'function') { owSet({ busy: false, msg: '面板未接上，刷新页面再试' }); return }
-        owSet({ busy: true, msg: '' })
-        try {
-          props.onOwnedFetch().then(function (j) {
-            var s = j && j.saved
-            var n = s && typeof s.total === 'number' ? s.total : ((j && j.rows) || 0)
-            var extra = s && typeof s.inserted === 'number' ? '（新增 ' + s.inserted + ' / 更新 ' + s.updated + '）' : ''
-            owSet({ busy: false, msg: '已抓取 ' + n + ' 个仓库' + extra + '，刷新列表即见' })
-          }, function (e) {
-            owSet({ busy: false, msg: '抓取失败：' + String((e && e.message) || e) })
-          })
-        } catch (e) { owSet({ busy: false, msg: '抓取失败：' + String((e && e.message) || e) }) }
-      }
-      const fetchBar = h('div', { className: 'w-actions', style: { padding: '0 18px 10px' } },
-        h(W.Button, { disabled: ow.busy, onClick: ownedFetch }, ow.busy ? '抓取中…' : '抓取自有仓'),
-        ow.msg ? h('span', { className: 'w-muted' }, ow.msg) : null)
-      if (!rows.length) return h('div', null, fetchBar, h(W.Empty, { title: '暂无自有仓库', icon: 'folder', children: '点上面「抓取自有仓」（登录后私有仓也会一起进来）' }))
+      // v0.4.23：抓取入口移到页头右上角（只在「我的仓库」页签出现，由 Page 渲染并持有 busy/提示）；
+      // 本页不再自己占一行放按钮，只在上方显示一行结果提示（有消息才出现）。
+      const msgLine = props.ownedMsg ? h('p', { className: 'w-muted gs-owned-msg' }, props.ownedMsg) : null
+      if (!rows.length) return h('div', null, msgLine, h(W.Empty, { title: '暂无自有仓库', icon: 'folder', children: '点右上角「抓取自有仓」（登录后私有仓也会一起进来）' }))
       const sel = selId == null ? null : rows.filter(function (r) { return r.repo_id === selId })[0]
       function openGithub(r) { try { window.open('https://github.com/' + r.full_name, '_blank', 'noopener') } catch (e) {} }
       function copyInfo(r) {
@@ -835,7 +858,7 @@ function createWorkbenchUI(React) {
         ? null
         : h('p', { className: 'w-muted' }, '没有私有仓记录。私有仓要登录（数据与健康 → GitHub 登录）并跑一次「抓取自有仓」才看得到。')
       const ogAll = props.vm && props.vm.ownedGrowth
-      const master = h('div', null, fetchBar,
+      const master = h('div', null, msgLine,
         ogAll ? h(GrowthBoard, { growth: ogAll, title: '涨幅榜（我的仓库）', onPick: function (id) { setSel(id) } }) : null,
         rows.map(function (r) {
         const meta = []
@@ -873,9 +896,9 @@ function createWorkbenchUI(React) {
               h('dt', null, '开源协议'), h('dd', null, !sel.license_spdx ? '未声明' : (String(sel.license_spdx) === 'NOASSERTION' ? '非标准协议（GitHub 未识别）' : sel.license_spdx)),
               h('dt', null, '主页'), h('dd', null, sel.homepage ? (safeHref(sel.homepage) ? h('a', { href: safeHref(sel.homepage), target: '_blank', rel: 'noopener noreferrer' }, sel.homepage) : sel.homepage) : '—'),
               h('dt', null, 'Topics'), h('dd', null, Array.isArray(sel.topics) && sel.topics.length ? sel.topics.join(' / ') : '—'),
-              h('dt', null, '数据抓取'), h('dd', null, sel.fetched_at ? relTime(sel.fetched_at) + '（' + absDate(sel.fetched_at) + '）' : '未抓取过（点上方「抓取自有仓」）'),
+              h('dt', null, '数据抓取'), h('dd', null, sel.fetched_at ? relTime(sel.fetched_at) + '（' + absDate(sel.fetched_at) + '）' : '未抓取过（点右上角「抓取自有仓」）'),
               h('dt', null, 'Repo ID'), h('dd', null, String(sel.repo_id))),
-            h('p', { className: 'w-muted gs-owned-desc' }, sel.description || '（GitHub 上没有写简介；需要的话在 GitHub 仓库里补一句 description，再点「抓取自有仓」就会同步进来）'),
+            h('p', { className: 'w-muted gs-owned-desc' }, sel.description || '（GitHub 上没有写简介；需要的话在 GitHub 仓库里补一句 description，再点右上角「抓取自有仓」就会同步进来）'),
             h('div', { className: 'w-actions' },
               h(W.Button, { icon: 'external', onClick: function () { openGithub(sel) } }, '在 GitHub 打开'),
               h(W.Button, { icon: 'copy', onClick: function () { copyInfo(sel) } }, '复制信息')))
@@ -942,7 +965,7 @@ function createWorkbenchUI(React) {
           h('span', { className: 'w-row-head' },
             h('strong', null, c.full_name),
             h('span', { className: 'gs-row-tags' },
-              props.pending ? h('span', { className: 'gs-badge gs-badge-pending', title: '在「待处理」清单里：推演认为可以取消 star' }, '待处理') : null,
+              props.pending ? h('span', { className: 'gs-badge gs-badge-pending', title: '在「清理建议」里：本地打分给出「建议清理」或「继续观察」' }, '清理建议') : null,
               c.status ? h('span', { className: 'w-tag' }, c.status) : null,
               hot ? h('span', { className: 'gs-badge gs-badge-hot', title: '比上次快照多 ' + sig.deltaStars + ' 星' }, '↑' + sig.deltaStars) : null,
               props.growth ? h('span', { className: 'gs-badge gs-growth', title: props.growthTitle || '' }, props.growth) : null,
@@ -1185,7 +1208,7 @@ function createWorkbenchUI(React) {
       L.push('# repo_id,full_name,tags')
       L.push('# 1,owner/repo,标签A|标签B')
       L.push('')
-      L.push('输出完把 CSV 另存为 .csv 文件，回到星策面板点「导入 CSV」回填（会先预览、冲突逐条问你；导完再点一次「AI 标签」取下一批）。')
+      L.push('输出完把 CSV 另存为 .csv 文件，回到星策面板点「更多 → 导入 CSV」回填（会先预览、冲突逐条问你；导完再点一次「AI 标签」取下一批）。')
       return L.join('\n')
     }
 
@@ -1234,7 +1257,7 @@ function createWorkbenchUI(React) {
             h('p', null, pick.total
               ? ('这一批 ' + pick.batch.length + ' 个（可选池 ' + pick.total + ' 个）')
               : '没有可处理的仓库（换个范围试试）'),
-            h('p', { className: 'w-muted' }, '跳到 DSH 聊天 → 提示词填进草稿，按回车才发送；含私有仓简介，只发给你在 DSH 里选的模型。输出 CSV 后点「导入 CSV」回填；导完再点一次取下一批。'),
+            h('p', { className: 'w-muted' }, '跳到 DSH 聊天 → 提示词填进草稿，按回车才发送；含私有仓简介，只发给你在 DSH 里选的模型。输出 CSV 后点「更多 → 导入 CSV」回填；导完再点一次取下一批。'),
             h('textarea', { className: 'gs-ai-prompt', readOnly: true, rows: 8, value: st.text || '', 'aria-label': '提示词预览' }),
             msg ? h('p', { className: 'gs-imp-note' }, msg) : null,
             h('div', { className: 'gs-imp-foot' },
@@ -1249,8 +1272,11 @@ function createWorkbenchUI(React) {
       // 想核对全量时点一下「含待处理 N」就回来——数字不再是"点了没反应"的死数。
       const pendMap = props.pendingMap || {}
       const pendingCount = Number(props.pendingCount || 0)
-      // D8-22-3（维护者 2026-12-24 更正）：不隐藏，标出来。开关只用于"只看待处理"。
-      const incS = React.useState(false), onlyPending = incS[0], setOnlyPending = incS[1]
+      // v0.4.23：三个「看哪些」入口收进一个分段视图（互斥单选）：all=全部 / pending=清理建议 / settle=归档·掉星 / organize=没写用途
+      const vwS = React.useState('all'), view = vwS[0], setView = vwS[1]
+      const onlyPending = view === 'pending'
+      const settleOnly = view === 'settle'
+      const organizeOnly = view === 'organize'
       // D8-20-1：刷新入口就摆在库的头上。采集节奏如果靠"想起来才去开终端跑脚本"，
       // 快照就永远只有一层，涨星趋势永远算不出来——所以这个按钮是趋势的地基，不是装饰。
       const rfS = React.useState({ busy: false, msg: '' }), rf = rfS[0], rfSet = rfS[1]
@@ -1279,13 +1305,18 @@ function createWorkbenchUI(React) {
       // v0.4.22 真机反馈：刷新星标不再独占一行——和「该看一眼 / 没写用途」等入口合成同一行动作条（见 actionBar）
       const refreshBtn = h(W.Button, { disabled: rf.busy, onClick: doRefresh, title: '联网读取 GitHub 星标（只读 GET，不改 GitHub）' }, rf.busy ? '刷新中…' : '刷新星标')
       const refreshMsg = rf.msg ? h('span', { className: (rf.degraded || /失败|缺 repo|重新授权/.test(rf.msg)) ? 'gs-err' : 'w-muted' }, rf.msg) : null
-      const pendingBtn = pendingCount > 0 ? h(W.Button, {
-        variant: 'ghost',
-        onClick: function () { setOnlyPending(!onlyPending) },
-      }, onlyPending ? '看全部' : ('只看待处理 ' + pendingCount)) : null
-      // D8-20-3：一句入口，点一下只看这些。不做排序强制、不做自动处置、不新增页签。
-      const sv = React.useState(false), settleOnly = sv[0], setSettleOnly = sv[1]
-      const ov = React.useState(false), organizeOnly = ov[0], setOrganizeOnly = ov[1]
+      // v0.4.23：视图分段控件——文案用具体说法（清理建议 / 归档·掉星 / 没写用途），不再用「待处理 / 该一眼」这类抽象说法；
+      // 选中态用底色 + aria-pressed 表达；不再在动作条重复一遍「归档 N · 掉星 M」摘要（挪进该视图面板顶部）。
+      const viewBtn = function (id, label, tip) {
+        const on = view === id
+        return h('button', {
+          type: 'button', key: id,
+          className: 'gs-viewbtn' + (on ? ' gs-view-on' : ''),
+          'aria-pressed': on,
+          title: tip,
+          onClick: function () { setView(id) },
+        }, label)
+      }
       const cs = React.useState(''), cat = cs[0], setCat = cs[1]
       const ss = React.useState('cat'), sortBy = ss[0], setSort = ss[1]
       const xs = React.useState(null), selId = xs[0], setSel = xs[1]
@@ -1340,32 +1371,25 @@ function createWorkbenchUI(React) {
       // v0.4.22 真机反馈：新鲜度短标签贴在刷新按钮旁（悬停看精确 UTC 与口径）；顶栏不再挂长串
       const fresh = freshLabelOf(vm && vm.sync, Date.now())
       const freshLabel = h('span', { className: 'w-muted gs-fresh-label', title: fresh.title }, fresh.text)
-      // v0.4.22 真机反馈：顶部只留一条动作行——刷新星标、新鲜度、只看待处理、该看一眼、没写用途、刷新结果同排；
-      // v0.4.22 改名：按钮叫「没写用途」（点一下只看还没写「打算用来做什么」的仓，不主动催）。
+      // v0.4.23：一条动作行 = 数据动作（刷新星标 + 数据更新时间）｜视图分段（看：全部 / 清理建议 / 归档·掉星 / 没写用途）｜刷新结果
       const actionBar = h('div', { className: 'w-actions gs-actionbar', style: { padding: '8px 18px 0' } },
         refreshBtn,
         freshLabel,
-        pendingBtn,
-        settle && settle.total > 0
-          ? h(W.Button, {
-              variant: settleOnly ? 'primary' : 'ghost',
-              title: '只看最近有新变化的仓库：被作者归档、或比上次快照明显掉星（不按天数催）',
-              onClick: function () { setSettleOnly(!settleOnly); setOrganizeOnly(false) },
-            }, (settleOnly ? '取消筛选：' : '') + '该看一眼 ' + settle.total + ' 个')
-          : null,
-        org.total > 0
-          ? h(W.Button, {
-              variant: organizeOnly ? 'primary' : 'ghost',
-              title: '点一下只看还没写「打算用来做什么」的仓库；不主动催，只在你自己点的时候列',
-              onClick: function () { setOrganizeOnly(!organizeOnly); setSettleOnly(false) },
-            }, (organizeOnly ? '取消筛选：' : '') + '没写用途 ' + org.total + ' 个')
-          : null,
-        (settleHint || (settle && settle.summary && settle.summary.text))
-          ? h('span', { className: 'w-muted' }, settleHint || settle.summary.text)
-          : null,
+        h('span', { className: 'gs-vsep', 'aria-hidden': 'true' }),
+        h('div', { className: 'gs-views', role: 'group', 'aria-label': '看哪些仓库' },
+          h('span', { className: 'w-muted gs-views-label' }, '看：'),
+          viewBtn('all', '全部', '显示全部收藏的仓库'),
+          pendingCount > 0 ? viewBtn('pending', '清理建议 ' + pendingCount, '本地打分给出「建议清理」或「继续观察」的仓库（点「清理建议」页签看每张卡的依据）') : null,
+          settle && settle.total > 0 ? viewBtn('settle', '已归档/掉星 ' + settle.total, '被作者归档（GitHub 上设为只读、不再更新）、或比上次快照明显掉星的仓库（只在有这类变化时列出，不按天数催）') : null,
+          org.total > 0 ? viewBtn('organize', '没写用途 ' + org.total, '还没写「打算用来做什么」的仓库；不主动催，只在你自己点的时候列') : null),
         refreshMsg)
       const settlePanel = settleOnly && settleItems.length
-        ? h('div', { className: 'gs-settle-panel' }, settleItems.map(function (it) {
+        ? h('div', { className: 'gs-settle-panel' },
+            h('div', { className: 'gs-settle-head' },
+              (settleHint ? settleHint + ' · ' : '')
+              + '最近有变化：已归档 ' + Number((settle.summary && settle.summary.archived) || 0) + ' · 掉星 ' + Number((settle.summary && settle.summary.dropped) || 0)
+              + '（归档＝作者把仓库设为只读、不再更新；点仓库名查看，点「忽略这次」不再提醒它）'),
+            settleItems.map(function (it) {
             return h('div', { key: it.repo_id, className: 'gs-settle-item' },
               h('button', {
                 type: 'button', className: 'gs-settle-name',
@@ -1534,8 +1558,16 @@ function createWorkbenchUI(React) {
         h('span', { className: 'w-muted' }, '共 ' + shown.length + ' 个'),
         h(W.Button, { variant: mode ? 'primary' : 'ghost', onClick: function () { if (mode) exitMode(); else setMode(true) } }, mode ? '退出批量' : '批量改'),
         h(W.Button, { icon: 'copy', onClick: function () { downloadCsv('starledger-' + new Date().toISOString().slice(0, 10) + '.csv', toCsv(shown)) } }, '导出 CSV'),
-        h(W.Button, { onClick: function () { if (impFileRef.current && impFileRef.current.click) impFileRef.current.click() }, title: '从 CSV 文件把备注 / 标签 / 分类 / 价值级 / 状态导回来（先预览，不直接写库）' }, '导入 CSV'),
-        h(W.Button, { onClick: function () { aiPatch({ msg: '' }) }, title: '选模式和范围 → 生成提示词 → 跳到 DSH 聊天；AI 输出 CSV 后点「导入 CSV」回填' }, 'AI 标签'),
+        h(W.Button, { onClick: function () { aiPatch({ msg: '' }) }, title: '选模式和范围 → 生成提示词 → 跳到 DSH 聊天；AI 输出 CSV 后点「更多 → 导入 CSV」回填' }, 'AI 标签'),
+        // v0.4.23：导入 CSV 不是日常动作——收进工具条最右的「更多」菜单（原生 details，零状态）
+        h('details', { className: 'gs-more' },
+          h('summary', { title: '不常用的操作' }, '更多'),
+          h('div', { className: 'gs-moremenu' },
+            h('button', {
+              type: 'button', className: 'gs-moreitem',
+              title: '从 CSV 文件把备注 / 标签 / 分类 / 价值级 / 状态导回来（先预览，不直接写库）',
+              onClick: function () { if (impFileRef.current && impFileRef.current.click) impFileRef.current.click() },
+            }, '导入 CSV'))),
         h('input', { type: 'file', accept: '.csv,text/csv', ref: impFileRef, style: { display: 'none' }, tabIndex: -1, 'aria-hidden': 'true', onChange: onImportFile }))
       const stat = computeStats(all, signal)
       // 界面不写解释性文字：释义一律放 title（悬停可见），不占版面
@@ -1560,30 +1592,32 @@ function createWorkbenchUI(React) {
       const tagChips = tagView.chips
       const canCollapse = tagView.canCollapse
       const tagChipsShown = tagChips
+      // v0.4.23：展开/收起按钮固定在标签行最右、与标签同一行（不再被挤到下一行独占一行）
       const tagBar = allTags.length
         ? h('div', { className: 'w-toolbar gs-tagbar' + (tagOpen ? ' gs-tagbar-open' : '') },
-            h('span', { className: 'w-muted' }, '标签'),
+            h('span', { className: 'w-muted gs-tagbar-label' }, '标签'),
             h('input', {
               className: 'gs-tagsearch', type: 'search', value: tagQ,
               placeholder: '搜标签…（共 ' + allTags.length + ' 个）', 'aria-label': '搜标签',
               onChange: function (e) { setTagQ(e.target.value) },
             }),
-            h('button', {
-              type: 'button', className: 'gs-tagchip gs-tagfilter' + (tagSel.length ? '' : ' gs-tagon'),
-              onClick: function () { setTagSel([]) },
-            }, '全部'),
-            tagSel.length > 1 ? h('span', { className: 'w-muted' }, '同时满足 ' + tagSel.length + ' 个（AND）') : null,
-            tagChips.length
-              ? tagChipsShown.map(function (t) {
-                  const on = tagSel.indexOf(t.tag) >= 0
-                  return h('button', {
-                    key: t.tag, type: 'button',
-                    className: 'gs-tagchip gs-tagfilter' + (on ? ' gs-tagon' : ''),
-                    'aria-pressed': on,
-                    onClick: function () { setTagSel(on ? tagSel.filter(function (x) { return x !== t.tag }) : tagSel.concat([t.tag])) },
-                  }, t.tag, h('span', { className: 'gs-tagn' }, String(t.count)))
-                })
-              : h('span', { className: 'w-muted' }, '没有匹配的标签'),
+            h('div', { className: 'gs-tagchips' },
+              h('button', {
+                type: 'button', className: 'gs-tagchip gs-tagfilter' + (tagSel.length ? '' : ' gs-tagon'),
+                onClick: function () { setTagSel([]) },
+              }, '全部'),
+              tagSel.length > 1 ? h('span', { className: 'w-muted' }, '同时满足 ' + tagSel.length + ' 个（AND）') : null,
+              tagChips.length
+                ? tagChipsShown.map(function (t) {
+                    const on = tagSel.indexOf(t.tag) >= 0
+                    return h('button', {
+                      key: t.tag, type: 'button',
+                      className: 'gs-tagchip gs-tagfilter' + (on ? ' gs-tagon' : ''),
+                      'aria-pressed': on,
+                      onClick: function () { setTagSel(on ? tagSel.filter(function (x) { return x !== t.tag }) : tagSel.concat([t.tag])) },
+                    }, t.tag, h('span', { className: 'gs-tagn' }, String(t.count)))
+                  })
+                : h('span', { className: 'w-muted' }, '没有匹配的标签')),
             canCollapse
               ? h('button', {
                   type: 'button', className: 'gs-tagtoggle',
@@ -1702,7 +1736,7 @@ function createWorkbenchUI(React) {
           h('p', null, '分数看这些：最后推送距今多久、库内价值标记（低/高）、有没有人工笔记、星标涨没涨、收藏多久。'),
           h('p', null, '每张卡 = 结论 + 依据（带数字）+ 最强反方 + 净判断 + 我不确定。'),
           h('p', null, '这一页不给一键取消：要动星标，点右边的 GitHub 自己去点，回来刷新星标就会消失。'),
-          h('p', { className: 'w-muted' }, '名字别混：「待确认」在 Stars 收藏页统计条，指你还没评定的仓（评定状态）；「该一眼」在收藏页动作条，指最近有客观变化（作者归档 / 明显掉星）的仓，事件驱动、不按天催。')))
+          h('p', { className: 'w-muted' }, '名字别混：「待确认」在 Stars 收藏页统计条，指你还没评定的仓（评定状态）；「已归档/掉星」在收藏页的「看：」分段里，指被作者归档（GitHub 上设为只读、不再更新）或明显掉星的仓，有这类变化才列出、不按天数催。')))
     }
 
     function SuggestPage(props) {
@@ -2364,6 +2398,8 @@ function createWorkbenchUI(React) {
       const [err, setErr] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const [tab, setTab] = React.useState('owned')
+      // v0.4.23：抓取自有仓的 busy/提示由 Page 持有（按钮在页头右上角，只在「我的仓库」页签出现）
+      const ofS = React.useState({ busy: false, msg: '' }), ownF = ofS[0], setOwnF = ofS[1]
       const abortRef = React.useRef(null)
       const load = async () => {
         try { if (abortRef.current) abortRef.current.abort() } catch (e) {}
@@ -2445,6 +2481,16 @@ function createWorkbenchUI(React) {
         try { await post('/dsh-star-curator/batch', { op: op, value: value, repo_ids: repo_ids, confirm: true }) } catch (e) { setErr(String((e && e.message) || e)) }
       }
       const undo = async () => { try { await post('/dsh-star-curator/undo', {}) } catch (e) { setErr(String((e && e.message) || e)) } }
+      const doOwnedFetch = () => {
+        if (ownF.busy) return
+        setOwnF({ busy: true, msg: '' })
+        Promise.resolve(post('/dsh-star-curator/owned/fetch')).then(function (j) {
+          const sv = j && j.saved
+          const n = sv && typeof sv.total === 'number' ? sv.total : ((j && j.rows) || 0)
+          const extra = sv && typeof sv.inserted === 'number' ? '（新增 ' + sv.inserted + ' / 更新 ' + sv.updated + '）' : ''
+          setOwnF({ busy: false, msg: '已抓取 ' + n + ' 个仓库' + extra })
+        }, function (e) { setOwnF({ busy: false, msg: '抓取失败：' + String((e && e.message) || e) }) })
+      }
       const tagAdd = async (id, tag) => { try { await post('/dsh-star-curator/tags/add', { repo_id: id, tag: tag }) } catch (e) { setErr(String((e && e.message) || e)) } }
       const tagRemove = async (id, tag) => { try { await post('/dsh-star-curator/tags/remove', { repo_id: id, tag: tag }) } catch (e) { setErr(String((e && e.message) || e)) } }
       const loadAuth = async () => {
@@ -2466,7 +2512,7 @@ function createWorkbenchUI(React) {
       const tabs = [
         { id: 'owned', label: '我的仓库', count: vm && vm.owned ? vm.owned.length : undefined },
         { id: 'stars', label: 'Stars 收藏', count: vm ? Number(vm.total || 0) : undefined },
-        { id: 'pending', label: '待处理', count: (pendingNum || suggestionsCount) || undefined },
+        { id: 'pending', label: '清理建议', count: (pendingNum || suggestionsCount) || undefined },
         { id: 'config', label: '数据与健康' },
       ]
       let content
@@ -2475,7 +2521,7 @@ function createWorkbenchUI(React) {
         h('div', { className: 'w-actions' },
           h(W.Button, { icon: 'refresh', variant: 'primary', disabled: busy, onClick: load }, busy ? '读取中…' : '重试')))
       else if (!vm) content = h(Skeleton, { rows: 6 })
-      else if (tab === 'owned') content = h(OwnedPage, { vm: vm, onOwnedFetch: function () { return post('/dsh-star-curator/owned/fetch') } })
+      else if (tab === 'owned') content = h(OwnedPage, { vm: vm, ownedBusy: ownF.busy, ownedMsg: ownF.msg })
       else if (tab === 'pending') content = h(SuggestPage, { vm: vm, onAction: act })
       else if (tab === 'config') content = h(ConfigPage, {
         vm: vm,
@@ -2513,11 +2559,12 @@ function createWorkbenchUI(React) {
         ? h(W.Status, { tone: 'error' }, '功能契约缺失：' + missing.join('、') + '（升级或合并时丢了功能，先跑 npm test 再看 contract.json）')
         : null
       return h(W.Page, {
-        title: '星策', workbench: true, className: 'gs-page',
+        title: h('span', { className: 'gs-title' }, h(W.BrandMark), '星策'), workbench: true, className: 'gs-page',
         subtitle: subtitleOf(vm),
-        // v0.4.21：删掉常驻「重新读取」（只重读本地库，和「刷新星标」混淆）；
-        // 只有加载失败时在错误条里给「重试」。
+        // v0.4.21：删掉常驻「重新读取」（只重读本地库，和「刷新星标」混淆）；只有加载失败时在错误条里给「重试」。
+        // v0.4.23：抓取自有仓移到页头右上角，只在「我的仓库」页签出现（不再在列表上方独占一行）。
         actions: h('div', { className: 'w-actions' },
+          tab === 'owned' ? h(W.OwnedFetchButton, { busy: ownF.busy, onClick: doOwnedFetch }) : null,
           vm && vm.undoable
             ? h(W.Button, { icon: 'undo', onClick: undo }, '撤销上一次改动')
             : null),
@@ -2684,7 +2731,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, freshLabelOf: freshLabelOf, subtitleOf: subtitleOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, BrandMark: W.BrandMark, OwnedFetchButton: W.OwnedFetchButton, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, freshLabelOf: freshLabelOf, subtitleOf: subtitleOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
     })
     return module.exports
   },
