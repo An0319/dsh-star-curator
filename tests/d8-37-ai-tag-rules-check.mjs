@@ -265,6 +265,7 @@ const repo = (id, name, extra = {}) => Object.assign({
   ok(CONTRACT.features.some((x) => x.id === 'stars.tagVocab'), 'F17 contract.json 已同步')
   ok(/\.gs-vocab-row\{/.test(SRC) && /\.gs-vocab-btn\{/.test(SRC), 'F18 词表样式在')
   ok(!/\/dsh-star-curator\/tags\/[a-z]+\/delete/.test(SRC), 'F19 没加「删词」入口（本轮只做改名/合并）')
+  ok(/h\(React\.Fragment, \{ key: t\.tag \}[\s\S]{0,1200}className: 'gs-vocab-edit'/.test(SRC), 'F20 改名/合并的编辑框贴在被点的那一行下面（不放到 51 行词表底部）')
 }
 
 // ── G. 不回归 ──

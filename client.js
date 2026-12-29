@@ -2470,24 +2470,26 @@ function createWorkbenchUI(React) {
           ? h('details', { className: 'gs-vocab-more' },
               h('summary', null, '展开词表（' + vocabList.length + ' 个）'),
               h('div', { className: 'gs-vocab-list' }, vocabList.map(function (t) {
-                return h('div', { key: t.tag, className: 'gs-vocab-row' },
-                  h('span', { className: 'gs-vocab-tag' }, t.tag),
-                  h('span', { className: 'w-muted gs-vocab-n' }, String(t.count) + ' 个仓'),
-                  h('button', { type: 'button', className: 'gs-vocab-btn', onClick: function () { openTv(t.tag, 'rename') } }, '改名'),
-                  h('button', { type: 'button', className: 'gs-vocab-btn', onClick: function () { openTv(t.tag, 'merge') } }, '合并'))
+                return h(React.Fragment, { key: t.tag },
+                  h('div', { className: 'gs-vocab-row' },
+                    h('span', { className: 'gs-vocab-tag' }, t.tag),
+                    h('span', { className: 'w-muted gs-vocab-n' }, String(t.count) + ' 个仓'),
+                    h('button', { type: 'button', className: 'gs-vocab-btn', onClick: function () { openTv(t.tag, 'rename') } }, '改名'),
+                    h('button', { type: 'button', className: 'gs-vocab-btn', onClick: function () { openTv(t.tag, 'merge') } }, '合并')),
+                  // 编辑框就贴在被点的那一行下面（51 行词表，放块底会看不见）
+                  tv && tv.tag === t.tag ? h('div', { className: 'gs-vocab-edit' },
+                    h('strong', null, (tv.mode === 'merge' ? '合并「' + tv.tag + '」到：' : '把「' + tv.tag + '」改名为：')),
+                    h('div', { className: 'gs-vocab-editrow' },
+                      h('input', {
+                        type: 'text', value: tv.to, 'aria-label': '目标标签',
+                        placeholder: tv.mode === 'merge' ? '填现有标签（如 RAG）' : '填新名字',
+                        onChange: function (e) { setTv(Object.assign({}, tv, { to: e.target.value })) },
+                      }),
+                      h(W.Button, { variant: 'primary', disabled: tv.busy, onClick: submitTv }, tv.busy ? '处理中…' : '确定'),
+                      h(W.Button, { variant: 'ghost', onClick: function () { setTv(null) } }, '取消')),
+                    tv.msg ? h('span', { className: 'gs-err' }, tv.msg) : null) : null)
               })))
-          : h('p', { className: 'w-muted' }, '还没有标签。'),
-        tv ? h('div', { className: 'gs-vocab-edit' },
-          h('strong', null, (tv.mode === 'merge' ? '合并「' + tv.tag + '」到：' : '把「' + tv.tag + '」改名为：')),
-          h('div', { className: 'gs-vocab-editrow' },
-            h('input', {
-              type: 'text', value: tv.to, 'aria-label': '目标标签',
-              placeholder: tv.mode === 'merge' ? '填现有标签（如 RAG）' : '填新名字',
-              onChange: function (e) { setTv(Object.assign({}, tv, { to: e.target.value })) },
-            }),
-            h(W.Button, { variant: 'primary', disabled: tv.busy, onClick: submitTv }, tv.busy ? '处理中…' : '确定'),
-            h(W.Button, { variant: 'ghost', onClick: function () { setTv(null) } }, '取消')),
-          tv.msg ? h('span', { className: 'gs-err' }, tv.msg) : null) : null)
+          : h('p', { className: 'w-muted' }, '还没有标签。'))
       return h('div', { className: 'w-content-pad w-stack' },
         h('dl', { className: 'w-definition' }, defs),
         h('div', { className: 'w-section-title' }, '可调项'),
