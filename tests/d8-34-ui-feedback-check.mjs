@@ -79,7 +79,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   eq(PKG.version, '0.4.22', 'A1 package.json 版本 0.4.22')
   ok(IDX.includes("const VERSION = '0.4.22'"), 'A2 lib/index.mjs VERSION 0.4.22')
   eq(CONTRACT.version, '0.4.22', 'A3 contract.json 版本 0.4.22')
-  ok(Array.isArray(CONTRACT.features) && CONTRACT.features.length === 21, 'A4 契约仍是 21 条（本轮不增删功能）')
+  ok(Array.isArray(CONTRACT.features) && CONTRACT.features.length === 22, 'A4 契约 22 条（v0.4.23 增 stars.tagVocab）')
   ok(CONTRACT.features.some((f) => f.id === 'stars.aiTags'), 'A5 AI 标签契约仍在')
 }
 

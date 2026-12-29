@@ -138,6 +138,12 @@
       "front": "AiTagDialog",
       "back": null,
       "test": "d8-33-ai-tag-check"
+    },
+    {
+      "id": "stars.tagVocab",
+      "front": "ConfigPage",
+      "back": "/dsh-star-curator/tags/merge",
+      "test": "d8-37-ai-tag-rules-check"
     }
   ],
   "removed": [

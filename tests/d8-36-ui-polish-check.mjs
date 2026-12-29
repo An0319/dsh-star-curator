@@ -6,7 +6,7 @@
  *      文案去抽象（「待处理」→「清理建议」、「该一眼」→「作者设只读/掉星」）；删掉动作条里重复的摘要；分段不带「看：」标签
  *   4) 「导入 CSV」不常放 → 收进工具条最右的「更多」菜单
  *   5) 标签栏「展开全部 N 个」钉在同行最右（不再另起一行）
- *   6) AI 标签本轮只动文案指向（更多 → 导入 CSV），细节不动
+ *   6) AI 标签本轮只动文案指向（v0.4.23 起改为弹窗内「导入 AI 输出的 CSV」）
  * 全假对象，不联网不碰真库。含带状态的极简 React 桩（useState 真保存、可重渲染），验证点击后的真实筛选结果。
  */
 import { readFileSync } from 'node:fs'
@@ -281,8 +281,8 @@ const mkProps = (extra = {}) => ({
   ok(SRC.includes('.dshw .gs-more>summary::-webkit-details-marker{display:none}'), 'E13 去掉原生三角（用 kit 的箭头）')
   ok(SRC.includes("h('details', { className: 'gs-more' }") && SRC.includes("className: 'gs-moreitem'"), 'E14 原生 details 实现（零状态、可键盘展开）')
   const aiDlg = T.AiTagDialog({ ai: { mode: 'existing', scope: 'untagged', size: '20', pick: { batch: [repo(1, 'a/one')], total: 1, untagged: 1 }, text: 'x', untagged: 1, shownCount: 1, msg: '', busy: false }, onClose() {}, onMode() {}, onScope() {}, onSize() {}, onSizeBlur() {}, onJump() {}, onCopy() {} })
-  has(textOf(aiDlg).join('|'), '更多 → 导入 CSV', 'E15 AI 标签弹窗的回填指引同步改成「更多 → 导入 CSV」')
-  has(SRC, '点「更多 → 导入 CSV」回填', 'E16 提示词里的回填指引同步')
+  has(textOf(aiDlg).join('|'), '导入 AI 输出的 CSV', 'E15 AI 标签弹窗的回填指引指向弹窗里的「导入 AI 输出的 CSV」（v0.4.23 衔接 P1）')
+  has(SRC, '点「AI 标签 → 导入 AI 输出的 CSV」回填', 'E16 提示词里的回填指引同步')
 }
 
 // ── F. 标签栏：「展开全部 N 个」钉在同行最右 ──
@@ -321,7 +321,7 @@ const mkProps = (extra = {}) => ({
 // ── G. 不回归 ──
 {
   eq(PKG.version, '0.4.22', 'G1 版本号仍为 0.4.22（维护者：版本号不改，等全部改完再定）')
-  eq(CONTRACT.features.length, 21, 'G2 功能契约仍是 21 条（本轮不增删功能）')
+  eq(CONTRACT.features.length, 22, 'G2 功能契约 22 条（v0.4.23 增 stars.tagVocab；UI 打磨这批本身不增删）')
   ok(Array.isArray(T.selfCheck()) && T.selfCheck().length === 0, 'G3 selfCheck 全绿')
   ok(!/dangerouslySetInnerHTML/.test(SRC), 'G4 不注入 HTML')
   ok(SRC.includes('逐仓跑一遍本地固定规则打分') && SRC.includes('不给一键取消'), 'G5 清理建议页折叠说明与交互边界仍在')
