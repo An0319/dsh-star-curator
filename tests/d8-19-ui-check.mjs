@@ -69,23 +69,21 @@ const cfgBtns = buttons(cfgNode)
 const cfgInputs = inputs(cfgNode)
 
 check('配置页有「GitHub 登录」区块标题', cfgText.includes('GitHub 登录'), cfgText.slice(0, 200))
-check('配置页有「上传体检」区块标题', cfgText.includes('上传体检'))
+// 12-30 判定删除「上传体检」整块（面板重复了 GitHub 上传流程里的一步）——反向核对：不回来
+check('配置页没有「上传体检」区块（12-30 判定删除）', !cfgText.includes('上传体检') && !SRC.includes('上传体检'))
 // 桩里 useEffect 不执行，登录态停在"读取中"——三句文案都在源码里，逐条核对
 check('登录态有"读取中"这一档（不留空白）',
   cfgText.includes('读取登录态…'), cfgText.slice(0, 240))
-check('未登录态文案在码里（私有仓看不到、体检不联网）',
-  SRC.includes('未登录：私有仓看不到，上传体检卡仍可用（不联网）'))
+check('未登录态文案在码里（私有仓看不到）',
+  SRC.includes('未登录：私有仓看不到'))
 check('令牌输入框存在且是 password', cfgInputs.some((i) => i.props['aria-label'] === 'GitHub 令牌' && i.props.type === 'password'))
 check('令牌输入框不自动填充', cfgInputs.some((i) => i.props.autoComplete === 'off'))
-check('目录输入框存在', cfgInputs.some((i) => i.props['aria-label'] === '要上传的目录' && i.props.type === 'text'))
+check('不再有「要上传的目录」输入框', !cfgInputs.some((i) => i.props['aria-label'] === '要上传的目录') && !SRC.includes('要上传的目录'))
 check('「保存令牌」按钮存在', cfgBtns.some((b) => texts(b).join('').includes('保存令牌')))
 check('「清除令牌」按钮存在', cfgBtns.some((b) => texts(b).join('').includes('清除令牌')))
 check('「PAT 该勾什么」折叠入口存在', cfgBtns.some((b) => texts(b).join('').includes('PAT 该勾什么')))
-check('「体检」按钮存在', cfgBtns.some((b) => texts(b).join('').includes('体检')))
-const auditBtn = cfgBtns.filter((b) => texts(b).join('') === '体检')[0]
-check('目录为空时「体检」是禁用的（不会空跑扫描）', !!auditBtn && auditBtn.props.disabled === true, auditBtn && auditBtn.props)
-const planBtn = cfgBtns.filter((b) => texts(b).join('') === '生成执行卡')[0]
-check('没有体检结果时「生成执行卡」禁用', !!planBtn && planBtn.props.disabled === true)
+check('配置页没有「体检」/「生成执行卡」按钮',
+  !cfgBtns.some((b) => { const t = texts(b).join(''); return t.includes('体检') || t.includes('生成执行卡') }))
 check('保存令牌在未输入时禁用', !!cfgBtns.filter((b) => texts(b).join('') === '保存令牌')[0]
   && cfgBtns.filter((b) => texts(b).join('') === '保存令牌')[0].props.disabled === true)
 check('清除令牌在未配置时禁用', !!cfgBtns.filter((b) => texts(b).join('') === '清除令牌')[0]
@@ -93,20 +91,13 @@ check('清除令牌在未配置时禁用', !!cfgBtns.filter((b) => texts(b).join
 
 // —— 定稿文案逐条在（含只在特定状态出现的那些）
 const MUST = [
-  '未登录：私有仓看不到，上传体检卡仍可用（不联网）',
+  '未登录：私有仓看不到',
   '已登录 · 来源 ',
   '令牌 ',
   '粘贴 fine-grained PAT（github_pat_ 开头）',
   '只进宿主凭据服务；页面只显示占位编码，不露任何片段',
   'PAT 该勾什么',
   '令牌只进宿主凭据服务，不写本地库、不进日志；这一页只看得到占位编码 {{secret:D8_GH_TOKEN}}。',
-  '选一个目录，先看它能不能传',
-  '面板只扫描和出命令，push 是你自己敲。',
-  '要复制命令块，请照着输入：',
-  '禁止传：命令块不提供',
-  '复制执行卡',
-  '复制命令块',
-  '面板不会执行 git 命令；命令块复制到终端后由你自己回车。',
 ]
 for (const m of MUST) check('定稿文案在码里：' + m.slice(0, 18), SRC.includes(m) || cfgText.includes(m))
 const AUTHSRC = readFileSync(join(HERE, '..', 'lib', 'gh_auth.mjs'), 'utf8')
@@ -117,7 +108,7 @@ check('令牌形态错误的人话在后端手里（前端不重复造一套）'
 check('配置页初始渲染里没有 git push', !cfgText.includes('git push'), cfgText)
 check('源码里没有"一键上传"类按钮文案', !/一键(上传|推送)/.test(SRC))
 check('源码里没有显示完整令牌的开关（reveal/show token）', !/(revealToken|showToken|显示令牌)/.test(SRC))
-check('上传体检不经由面板执行 git（无 exec/spawn 调用）', !/child_process|execSync|spawnSync/.test(SRC))
+check('面板不经由前端执行 git（无 exec/spawn 调用）', !/child_process|execSync|spawnSync/.test(SRC))
 
 // —— 「我的仓库」页的私有仓提示（§二）
 const pubOnly = T.OwnedPage({ vm: { owned: [{ repo_id: 1, full_name: 'a/b', visibility: 'public' }] } })
@@ -131,10 +122,11 @@ check('私有仓行仍显示原始 visibility（契约口径）', privText.inclu
 // —— 后端路由都在（前端调的东西得有人接）
 const SERVER = readFileSync(join(HERE, '..', 'lib', 'index.mjs'), 'utf8')
 for (const r of ['/dsh-star-curator/auth', '/dsh-star-curator/auth/set', '/dsh-star-curator/auth/clear',
-  '/dsh-star-curator/upload/audit', '/dsh-star-curator/upload/plan', '/dsh-star-curator/owned/fetch',
+  '/dsh-star-curator/owned/fetch',
   '/dsh-star-curator/refresh']) {
   check('宿主路由存在：' + r, SERVER.includes(r))
 }
+check('上传体检的两条路由已删除（12-30）', !SERVER.includes('/dsh-star-curator/upload/'))
 
 // —— 私有仓抓取入口（D8-19-8 必须能从界面触发，不能只在库里有函数）
 const emptyOwned = T.OwnedPage({ vm: { owned: [] } })

@@ -305,7 +305,6 @@ function createWorkbenchUI(React) {
     down: ['m5 9 7 7 7-7'],
     filter: ['M4 5h16M7 12h10M10 19h4'],
     download: ['M12 3v12m-5-5 5 5 5-5', 'M4 16v5h16v-5'],
-    upload: ['M12 16V4m-5 5 5-5 5 5', 'M4 16v5h16v-5'],
     copy: ['M8 8h13v13H8z', 'M16 8V3H3v13h5'],
     external: ['M14 3h7v7m0-7L10 14', 'M10 3H3v18h18v-7'],
     file: ['M4 3h10l6 6v12H4z', 'M14 3v6h6M8 13h8M8 17h6'],
@@ -1967,10 +1966,6 @@ function createWorkbenchUI(React) {
       // v0.4.21：OAuth App Client ID 默认只读，点「修改」弹确认框，确认后才给编辑框
       const cies = React.useState(false), cidEdit = cies[0], setCidEdit = cies[1]
       const clds = React.useState(false), cidDlg = clds[0], setCidDlg = clds[1]
-      // ── D8-19-4/5 · 上传体检（同文件 §一②）
-      const ups = React.useState({ dir: '', audit: null, label: '', plan: null, card: '', msg: '', busy: false, confirm: '', planBusy: false })
-      const up = ups[0], setUp = ups[1]
-      function upd(patch) { setUp(function (cur) { return Object.assign({}, cur, patch) }) }
       // v0.4.23（12-30）：标签词表最小治理入口——词表每次从库里现算（就是 AI 标签给 AI 的那份）；
       // 改名 / 合并走后端早就有的 /tags/rename、/tags/merge（写审计）；只接入口，不加新机制、不动库结构。
       const tvs = React.useState(null), tv = tvs[0], setTv = tvs[1]
@@ -2049,7 +2044,7 @@ function createWorkbenchUI(React) {
                     ? '本机已记住口令，解锁后下次启动自动恢复。'
                     : '本机还没记住口令：在下面输入口令解锁一次（之后会自动记住，下次启动不用再输，也不用重新授权 GitHub）。')
             : (!auth.configured
-                ? '未登录：私有仓看不到，上传体检卡仍可用（不联网）'
+                ? '未登录：私有仓看不到'
                 : '已登录 · 来源 ' + (auth.from || auth.source || '未知') + ' · 令牌 ' + (String(auth.masked || '{{secret:D8_GH_TOKEN}}'))))
       const authTone = !auth ? 'info' : (authLocked ? 'info' : (auth.configured ? 'success' : 'warn'))
       async function saveToken() {
@@ -2121,34 +2116,6 @@ function createWorkbenchUI(React) {
         } catch (e) {
           setAuthMsg('Client ID 保存失败：' + String((e && e.message) || e))
         } finally { setAuthBusy(false) }
-      }
-      async function runAudit() {
-        const dir = String(up.dir || '').trim()
-        if (!dir || typeof props.onUploadAudit !== 'function') return
-        upd({ busy: true, msg: '', audit: null, label: '', plan: null, card: '', confirm: '' })
-        try {
-          const j = await props.onUploadAudit(dir)
-          upd({ busy: false, audit: (j && j.audit) || null, label: (j && j.label) || '' })
-        } catch (e) {
-          upd({ busy: false, msg: '扫描失败：' + String((e && e.message) || e) })
-        }
-      }
-      async function runPlan() {
-        const dir = String(up.dir || '').trim()
-        if (!dir || typeof props.onUploadPlan !== 'function') return
-        upd({ planBusy: true, msg: '' })
-        try {
-          const j = await props.onUploadPlan(dir)
-          upd({ planBusy: false, plan: (j && j.plan) || null, card: (j && j.card) || '' })
-        } catch (e) {
-          upd({ planBusy: false, msg: '生成执行卡失败：' + String((e && e.message) || e) })
-        }
-      }
-      // 复制一律走 copyVia：失败要明说"请手动选中复制"，不许点了没反应
-      function copyText(t) {
-        copyVia(t, function (ok) {
-          upd({ msg: ok ? '已复制到剪贴板' : '浏览器不给剪贴板权限：请手动选中文本复制' })
-        })
       }
       function humanBytes(n) {
         if (n == null) return '—'
@@ -2446,70 +2413,6 @@ function createWorkbenchUI(React) {
         // D8-22-8 · 口令保险箱：启用后令牌只以 scrypt+AES-256-GCM 密文落盘，口令只在内存
         vaultBlock)
 
-      const au = up.audit
-      const auTone = !au ? 'info' : (au.conclusion === 'ok' ? 'success' : au.conclusion === 'blocked' ? 'error' : 'warn')
-      const auList = au ? (au.findings || []) : []
-      const auBlocks = auList.filter(function (f) { return f.level === 'block' }).length
-      const auWarns = auList.filter(function (f) { return f.level === 'warn' }).length
-      const auShown = auList.slice(0, 20).map(function (f, i) {
-        return h('li', { key: 'f' + i, className: 'gs-mono' }, (f.level === 'block' ? '拦 ' : '警 ') + f.rule + ' · ' + (f.path || '') + ' · ' + (f.why || ''))
-      })
-      const auMore = auList.length > 20
-        ? h('li', { className: 'gs-mono' }, '还有 ' + (auList.length - 20) + ' 条（报告里有全部）')
-        : null
-      const plan = up.plan
-      const cmds = (plan && plan.commands) || []
-      const canCopyCmds = !!(plan && plan.confirm && String(up.confirm) === String(plan.confirm) && cmds.length)
-      const uploadBlock = h('div', { className: 'w-stack gs-upload' },
-        h('div', { className: 'w-section-title' }, '上传体检'),
-        h('p', { className: 'w-muted' }, '选一个目录，先看它能不能传：密钥、大文件、.gitignore 缺口都会先摊在桌面上。面板只扫描和出命令，push 是你自己敲。'),
-        h('label', { className: 'gs-field' },
-          h('span', { className: 'gs-field-label' }, '要上传的目录'),
-          h('input', {
-            type: 'text', 'aria-label': '要上传的目录', spellCheck: false,
-            placeholder: 'D:\\项目\\某目录',
-            value: up.dir,
-            onChange: function (e) { upd({ dir: e.target.value }) },
-          }),
-          h('em', { className: 'gs-field-hint' }, '只读扫描：不改文件、不联网、不建仓')),
-        h('div', { className: 'w-actions' },
-          h(W.Button, { variant: 'primary', disabled: up.busy || !String(up.dir || '').trim(), onClick: runAudit }, up.busy ? '扫描中…' : '体检'),
-          h(W.Button, { disabled: up.planBusy || !au, onClick: runPlan }, up.planBusy ? '生成中…' : '生成执行卡')),
-        up.msg ? h(W.Status, { tone: 'error' }, up.msg) : null,
-        au
-          ? h(W.Status, { tone: auTone },
-              (up.label || au.conclusion) + ' · 共 ' + au.files + ' 文件 · ' + humanBytes(au.bytes)
-                + ' · 拦 ' + auBlocks + ' 条 / 警 ' + auWarns + ' 条')
-          : null,
-        auShown.length ? h('ul', { className: 'gs-mono' }, auShown.concat(auMore ? [auMore] : [])) : null,
-        au && au.conclusion === 'blocked'
-          ? h(W.Status, { tone: 'error' }, '禁止传：命令块不提供。先把上面「拦」的项目清干净，再重新体检。')
-          : null,
-        up.card
-          ? h('div', { className: 'w-stack' },
-              h('div', { className: 'w-section-title' }, '执行卡'),
-              h('pre', { className: 'gs-mono', style: { whiteSpace: 'pre-wrap', maxHeight: 320, overflow: 'auto' } }, up.card),
-              h('div', { className: 'w-actions' },
-                h(W.Button, { onClick: function () { copyText(up.card) } }, '复制执行卡')))
-          : null,
-        plan
-          ? h('div', { className: 'w-stack' },
-              h('label', { className: 'gs-field' },
-                h('span', { className: 'gs-field-label' }, '确认串'),
-                h('input', {
-                  type: 'text', 'aria-label': '确认串', spellCheck: false,
-                  placeholder: '照着输入：' + String(plan.confirm || ''),
-                  value: up.confirm,
-                  onChange: function (e) { upd({ confirm: e.target.value }) },
-                }),
-                h('em', { className: 'gs-field-hint' }, '要复制命令块，请照着输入：' + String(plan.confirm || '') + '（防止手滑）')),
-              h('div', { className: 'w-actions' },
-                h(W.Button, { variant: 'primary', disabled: !canCopyCmds, onClick: function () { copyText(cmds.join('\n')) } }, '复制命令块')),
-              (plan.warnings || []).length
-                ? h('ul', { className: 'gs-mono' }, plan.warnings.map(function (w, i) { return h('li', { key: 'w' + i, className: 'gs-mono' }, '注意 · ' + w) }))
-                : null)
-          : null,
-        h('p', { className: 'w-muted' }, '面板不会执行 git 命令；命令块复制到终端后由你自己回车。'))
       // ── 「说明」：一屏说清「什么东西、什么时候用」，不写长段落
       const helpItems = [
         ['上面的数字', 'schema 版本＝本地库结构版本（现在是 v13）；星标数＝收藏总数；自有仓库数＝你自己名下的仓；标签＝种类 / 条数；审计行数＝改动记录（不自动删；界面显示最近 500 条，撤销窗口 24 小时）；库体积＝本地数据库文件大小；备份＝自动留的最近 3 份（含最新那份的时间）。'],
@@ -2521,7 +2424,6 @@ function createWorkbenchUI(React) {
         ['口令上锁', '怕 ~/.dsh 被拷走、被别的账户看到时开。开了令牌只存密文；勾「记住口令」＝重启自动解锁，不勾＝每次启动输一次。已启用但上锁不是退出登录；不想再用口令时点【停用上锁】，令牌退回明文凭据并忘掉记住的口令。'],
         ['忘了口令', '【忘记口令？重置保险箱】连点两次：旧密文改名备份留在原地，然后重新登录一次即可。'],
         ['细粒度令牌', '不想给「能看所有仓」的宽权限时用：自己造 PAT，只勾 Metadata（只读）+ Contents（只读），90 天到期换一把。'],
-        ['上传体检', '选一个本地目录，先只读扫描：密钥、大文件、.gitignore 缺口会先列出来；面板只出命令，不执行 git，push 由你自己在终端敲。'],
         ['平时别动进阶块', '默认主路就够用；两个进阶块是给「担心文件被拷」或「要自己控权限」的人准备的。'],
       ]
       const helpBlock = h('details', { className: 'gs-adv gs-help' },
@@ -2581,7 +2483,6 @@ function createWorkbenchUI(React) {
         h('p', { className: 'w-muted gs-policy' }, policyText),
         vocabBlock,
         authBlock,
-        uploadBlock,
         helpBlock,
         cidDialog)
     }
@@ -2762,8 +2663,6 @@ function createWorkbenchUI(React) {
         onVaultLock: function () { return post('/dsh-star-curator/vault/lock', {}) },
         onVaultDisable: function () { return post('/dsh-star-curator/vault/disable', {}) },
         onVaultReset: function () { return post('/dsh-star-curator/vault/reset', {}) },
-        onUploadAudit: function (dir) { return post('/dsh-star-curator/upload/audit', { dir: dir }) },
-        onUploadPlan: function (dir) { return post('/dsh-star-curator/upload/plan', { dir: dir, user: (vm && vm.owner) || 'An0319' }) },
       })
       else content = h(StarsPage, {
         vm: vm, onNote: note, onCategory: cat, onValue: setValue, onStatus: setStatus,

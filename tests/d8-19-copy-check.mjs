@@ -78,10 +78,10 @@ check('clipboard 同步抛错 → 转兜底并成功', r4 === true && execCalls 
 
 // 5) 页面点了复制必须给反馈（源码级：失败有明说）
 const SRC = readFileSync(join(HERE, '..', 'client.js'), 'utf8')
-check('失败提示写死在码里', SRC.includes('浏览器不给剪贴板权限：请手动选中文本复制'))
 check('成功提示写死在码里', SRC.includes('已复制到剪贴板'))
 check('源码里不再有"只调 clipboard 不管结果"的老写法', !/navigator\.clipboard\.writeText\(t\)\s*\}/.test(SRC))
-check('「复制执行卡」「复制命令块」都走 copyText', (SRC.match(/copyText\(/g) || []).length >= 3)
+check('上传体检的复制入口已删（12-30）', !SRC.includes('复制执行卡') && !SRC.includes('复制命令块') && !/copyText\(/.test(SRC))
+check('页面复制统一走 copyVia（没有第二套写法）', (SRC.match(/copyVia\(/g) || []).length >= 4)
 
 const failed = store.filter((x) => !x.ok)
 for (const x of store) console.log((x.ok ? '  ok   ' : '  FAIL ') + x.name + (x.ok ? '' : ' → ' + x.detail))

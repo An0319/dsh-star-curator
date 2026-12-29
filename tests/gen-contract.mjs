@@ -31,7 +31,7 @@ const out = {
   kitVersion: T.KIT_VERSION,
   rule: '新增/删除功能必须同步 FEATURE_CONTRACT；升级后先跑 npm test（内含 feature-contract-check）。',
   features: T.FEATURE_CONTRACT,
-  removed: ['translate（简介翻译，2026-12-23 维护者判不可用）', 'gs-dense 行距密度（2026-12-23 判意义不大）', 'pickNote 说明/备注合并回退（2026-12-23 判必须分离）'],
+  removed: ['translate（简介翻译，2026-12-23 维护者判不可用）', 'gs-dense 行距密度（2026-12-23 判意义不大）', 'pickNote 说明/备注合并回退（2026-12-23 判必须分离）', 'upload.*（上传体检：面板扫描 / 执行卡，2026-12-30 判定删除——上传归 AI 代理 / GitHub 整条流程，面板体检是重复步骤）'],
 }
 writeFileSync(join(ROOT, 'contract.json'), JSON.stringify(out, null, 2) + '\n', 'utf8')
 console.log('wrote contract.json: ' + out.features.length + ' features, kit ' + out.kitVersion)

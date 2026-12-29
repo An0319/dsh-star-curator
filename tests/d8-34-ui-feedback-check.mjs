@@ -3,7 +3,7 @@
  *   1) 顶部「刷新星标」独占一行 → 与「该看一眼 / 没写用途」合成一条动作行
  *   2) 标签太多 → 默认收起（前 12 个），可展开 / 收起；搜索时全量；已选中的始终露出
  *   3) 「整理用途」看不懂 → 改名「没写用途」并加悬停解释
- *   4) 「数据与健康 → 说明」补上健康数字 / 上次同步 / 可调项 / 固定策略 / 上传体检
+ *   4) 「数据与健康 → 说明」补上健康数字 / 上次同步 / 可调项 / 固定策略 / 登录（上传体检条目 12-30 已删）
  *   5) 版本 0.4.22 对齐（package / lib / contract）
  * 全假对象，不联网不碰真库。
  */
@@ -183,18 +183,18 @@ const mkStars = (extra = {}) => T.StarsPage({
 
 // ── E. 数据与健康「说明」更新 ──
 {
-  const must = ['上面的数字', '上次同步', '可调项', '固定策略（只读）', '上传体检', '登录（主路）', '口令上锁', '细粒度令牌']
+  const must = ['上面的数字', '上次同步', '可调项', '固定策略（只读）', '登录（主路）', '口令上锁', '细粒度令牌']
   must.forEach((k) => ok(SRC.includes("['" + k + "'"), 'E1 说明条目含「' + k + '」'))
   ok(SRC.includes('schema 版本＝本地库结构版本（现在是 v13）'), 'E2 说明写清 schema 版本')
   ok(SRC.includes('最近一次成功把 GitHub 星标完整拉下来的时间'), 'E3 说明写清「上次同步」口径')
   ok(SRC.includes('默认关，打开后才按天记快照'), 'E4 说明写清涨幅开关默认关')
   ok(SRC.includes('备份只留最近 3 份；单条改动 24 小时内可撤销'), 'E5 说明写清固定策略')
-  ok(SRC.includes('面板只出命令，不执行 git'), 'E6 说明写清上传体检边界')
+  ok(!SRC.includes('上传体检'), 'E6 说明里不再有上传体检条目（12-30 判定删除）')
 
   const cfg = T.ConfigPage({ vm: { settings: {}, settingsSpec: [], health: {}, sync: { state: 'fresh', last_ok_at: '2026-12-21T03:47:31Z' }, tags: {}, owned: [] } })
   const all = textOf(cfg).join('|')
   ok(all.includes('说明：这页的每个东西是干什么的'), 'E7 说明折叠块还在')
-  ok(all.includes('上面的数字') && all.includes('上传体检'), 'E8 渲染出的说明含新条目')
+  ok(all.includes('上面的数字') && !all.includes('上传体检'), 'E8 渲染出的说明含健康条目、不含已删的上传体检')
   ok(all.includes('本地状态 · 上次完整拉取：2026-12-21 03:47:31 UTC（不等于 GitHub 当前）'), 'E9 ConfigPage 的 fresh 定稿文案未被误改')
 }
 

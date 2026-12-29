@@ -26,8 +26,6 @@ const SUITES = [
   ['settings-check', true],
   ['d8-19-dialectic-check', false],
   ['d8-19-pending-check', false],
-  ['d8-19-upload-audit-check', false],
-  ['d8-19-upload-plan-check', true],
   ['d8-19-public-audit-check', true],
   ['d8-19-auth-check', false],
   ['d8-19-owned-fetch-check', false],

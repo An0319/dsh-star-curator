@@ -4,7 +4,7 @@
  *   node tests/d8-19-public-audit-check.mjs [--holdout]
  */
 import { gateVerdict, applyAllowlist, validAllowEntry, renderReport } from '../lib/public_audit.mjs'
-import { auditDir } from '../lib/upload_audit.mjs'
+import { scanDir } from '../lib/gate_scan.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -64,14 +64,14 @@ function devTest() {
     const v = gateVerdict([W('internal-host', 'x.js')], [{ rule: 'internal-host', path: 'x.js', reason: '夹具假地址' }])
     const md = renderReport({ root: 'C:/demo', verdict: v, waived: v.waived, stale: v.stale, invalid: v.invalid, counts: { blocks: 0, warns: 1 }, now: '2026-12-24T00:00:00Z' })
     check('report has verdict + waiver reason', md.includes('放行') && md.includes('夹具假地址'), md.slice(0, 200))
-    check('report states shared rule table', md.includes('upload_audit.mjs'), md.slice(-300))
+    check('report states shared rule table', md.includes('gate_scan.mjs'), md.slice(-300))
   }
   // 9) 真扫一个干净目录 -> 放行
   {
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'd8196-'))
     fs.writeFileSync(path.join(d, '.gitignore'), 'node_modules/\n.env\n*.log\n__pycache__/\n')
     fs.writeFileSync(path.join(d, 'README.md'), '# hi\n\n一句话说明。\n')
-    const a = auditDir(d)
+    const a = scanDir(d)
     const v = gateVerdict(a.findings, [])
     check('real clean dir passes gate', v.pass === true, a.findings)
     fs.rmSync(d, { recursive: true, force: true })
