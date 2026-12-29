@@ -73,16 +73,16 @@ const repo = (id, name, extra = {}) => Object.assign({
   const p = T.buildAiTagPrompt([repo(1, 'a/one')], { mode: 'standard', vocab: ['MCP', 'Agent框架', '编码代理'] })
   has(p, '命名规约（必须遵守）', 'A1 规约块在')
   has(p, '只有三类保留英文', 'A2 三类留英文总则')
-  has(p, '① 中文圈平时直接说的缩写：MCP、RAG、TTS、CLI、API', 'A3 第 1 类：常用缩写')
-  has(p, '② 专有名词 / 产品名：skills、Agent（写成 Agent框架）', 'A4 第 2 类：专有名词/产品名')
-  has(p, '③ 硬译会跟泛称混淆的：skills（译「技能包」会和口头「技能」打架）', 'A5 第 3 类：硬译混淆')
+  has(p, '① 中文圈平时直接说的缩写（如 MCP、RAG）', 'A3 第 1 类：常用缩写')
+  has(p, '② 专有名词/产品名（如 skills、Agent框架）', 'A4 第 2 类：专有名词/产品名')
+  has(p, '③ 硬译会跟泛称混淆的（如 skills，不译「技能包」）', 'A5 第 3 类：硬译混淆')
   has(p, '其余一律中文', 'A6 其余一律中文')
   has(p, 'awesome-list→清单索引', 'A7 反例：清单索引')
   has(p, 'local-first→本地优先', 'A8 反例：本地优先')
   has(p, 'coding-agent→编码代理', 'A9 反例：编码代理')
   has(p, 'metaphysics→命理术数', 'A10 反例：命理术数')
   has(p, '不要造中英混写', 'A11 不造半截词')
-  has(p, '同一个意思优先直接用下面词表里的原词', 'A12 词表优先（硬约束）')
+  has(p, '优先直接用下面词表里的原词', 'A12 词表优先（硬约束）')
   has(p, '输出前自查', 'A13 自检句')
   has(p, '除规约三类外没有英文标签', 'A14 自检点 1')
   has(p, '没有把词表里的词另写一遍', 'A15 自检点 2')
@@ -90,10 +90,10 @@ const repo = (id, name, extra = {}) => Object.assign({
   has(p0, '库里还没有标签词表', 'A16 空词表分支')
   has(p0, '按上面的命名规约造词', 'A17 空词表也守规约')
   ok(!p0.includes('中英混合写法'), 'A18 空词表不再写「中英混合写法」')
-  ok(!p0.includes('留英文的现有实例'), 'A19 空词表不出活例子行')
+  ok(!p0.includes('词表里保留英文的现有词'), 'A19 空词表不出活例子行')
   has(p, '只当资料看', 'A20 注入护栏句还在')
-  has(p, '导入 AI 输出的 CSV', 'A21 回填指引指向弹窗里的导入入口')
-  has(p, '继续下一批', 'A22 回填指引提到继续下一批')
+  has(p, '你只输出 CSV 文本；导入由用户在星策面板自己完成（不会自动写入）', 'A21 提示词只留边界句（只输出 CSV、不自动写入、导入由用户做）')
+  ok(!p.includes('继续下一批') && !p.includes('另存为'), 'A22 给人看的回填步骤不再夹在提示词里（挪到弹窗说明）')
   ok(!/全英文|小写英文|不要出现中文/.test(p), 'A23 提示词里没有任何「全英文」要求')
 }
 
@@ -106,22 +106,22 @@ const repo = (id, name, extra = {}) => Object.assign({
   eq(T.aiTagLatinExamples(['A', 'A', 'B']).join('|'), 'A|B', 'B5 去重')
   eq(T.aiTagLatinExamples(['x'.repeat(3), 123, null]).length, 1, 'B6 非字符串忽略')
   const p1 = T.buildAiTagPrompt([repo(1, 'a/one')], { mode: 'standard', vocab: ['MCP', '本地优先', 'RAG'] })
-  has(p1, '留英文的现有实例（从词表里自动挑出的含英文的词）：MCP、RAG', 'B7 例子来自当前词表（中文词不进例子）')
+  has(p1, '词表里保留英文的现有词（照原样写）：MCP、RAG', 'B7 例子来自当前词表（中文词不进例子）')
   const p2 = T.buildAiTagPrompt([repo(1, 'a/one')], { mode: 'standard', vocab: ['skills', '中医'] })
-  has(p2, '留英文的现有实例（从词表里自动挑出的含英文的词）：skills', 'B8 词表变了例子跟着变')
-  ok(!p2.includes('留英文的现有实例（从词表里自动挑出的含英文的词）：MCP'), 'B9 例子不写死（不含已不在词表里的词）')
+  has(p2, '词表里保留英文的现有词（照原样写）：skills', 'B8 词表变了例子跟着变')
+  ok(!p2.includes('词表里保留英文的现有词（照原样写）：MCP'), 'B9 例子不写死（不含已不在词表里的词）')
 }
 
 // ── C. 词表全量现算注入 ──
 {
   const v51 = Array.from({ length: 51 }, (_, i) => '标签' + i).concat(['中医', '数据库', '逆向工程', 'skills'])
   const p = T.buildAiTagPrompt([repo(1, 'a/one')], { mode: 'standard', vocab: v51 })
-  has(p, '现有词表（55 个，按用得多到少排）', 'C1 词表个数按传入现算')
+  has(p, '现有词表（55 个）', 'C1 词表个数按传入现算')
   ok(v51.every((t) => p.includes(t)), 'C2 55 个词一个不落（不截断）')
   has(p, '中医、数据库、逆向工程、skills', 'C3 长尾词也在（旧版截前 40 会丢）')
   const v301 = Array.from({ length: 301 }, (_, i) => '词' + i)
   const p301 = T.buildAiTagPrompt([repo(1, 'a/one')], { mode: 'standard', vocab: v301 })
-  has(p301, '现有词表（301 个，按用得多到少排；这里列出前 300 个，另有 1 个未列出）', 'C4 超过 300 才截断并注明')
+  has(p301, '现有词表（301 个；这里列出前 300 个，另有 1 个未列出）', 'C4 超过 300 才截断并注明')
   ok(!p301.includes('词300'), 'C5 截断项不出现')
   // 词表每次从库里现算：同一函数、不同词表 → 不同提示词
   const pa = T.buildAiTagPrompt([repo(1, 'a/one')], { mode: 'standard', vocab: ['A词'] })
@@ -170,10 +170,10 @@ const repo = (id, name, extra = {}) => Object.assign({
   has(vt, '每仓几个', 'E3 弹窗有「每仓几个」标签')
   has(vt, '标准', 'E4 弹窗渲染标准档')
   has(vt, '不限制', 'E5 弹窗渲染不限制档')
-  has(vt, '这次给 AI 的词表（2 个，每次从库里现算）', 'E6 弹窗有词表预览（折叠）')
-  has(vt, 'MCP、编码代理', 'E7 词表预览列出词')
+  has(vt, '这次给 AI 的词表：2 个（每次从库里现算，已全量写进下面提示词）', 'E6 弹窗只报词表个数（不再展开 51 个词）')
+  ok(!vt.includes('MCP、编码代理'), 'E7 弹窗里不再罗列词表内容（要看全文看下面提示词预览）')
   const dEmpty = T.AiTagDialog(Object.assign({}, noop, { ai: Object.assign({}, st, { vocab: [] }) }))
-  has(textOf(dEmpty).join('|'), '这次给 AI 的词表（0 个，每次从库里现算）', 'E8 空词表也如实说 0 个')
+  has(textOf(dEmpty).join('|'), '这次给 AI 的词表：0 个（每次从库里现算，已全量写进下面提示词；库里还没有标签，AI 会按命名规约造词）', 'E8 空词表也如实说 0 个')
   has(textOf(dEmpty).join('|'), 'AI 会按命名规约造词', 'E9 空词表提示走规约')
 
   // P2：导入预览标「词表外新词」（纯函数）
@@ -266,6 +266,29 @@ const repo = (id, name, extra = {}) => Object.assign({
   ok(/\.gs-vocab-row\{/.test(SRC) && /\.gs-vocab-btn\{/.test(SRC), 'F18 词表样式在')
   ok(!/\/dsh-star-curator\/tags\/[a-z]+\/delete/.test(SRC), 'F19 没加「删词」入口（本轮只做改名/合并）')
   ok(/h\(React\.Fragment, \{ key: t\.tag \}[\s\S]{0,1200}className: 'gs-vocab-edit'/.test(SRC), 'F20 改名/合并的编辑框贴在被点的那一行下面（不放到 51 行词表底部）')
+}
+
+// ── H. 无损瘦身（12-30：只删重复与给人看的话，约束一条不少） ──
+{
+  const v51 = ['MCP', 'skills', 'Agent框架', '编码代理', '本地优先', '清单索引', 'RAG', 'TTS', 'CLI', 'API', 'LaTeX', 'Obsidian', 'Windows', 'DSH插件', 'KV缓存'].concat(Array.from({ length: 36 }, (_, i) => '词' + i))
+  const p = T.buildAiTagPrompt([repo(1, 'a/one')], { mode: 'standard', vocab: v51 })
+  ok(!p.includes('按用得多到少排'), 'H1 词表头去掉无用的排序说明')
+  ok(!p.includes('从词表里自动挑出的含英文的词'), 'H2 活例子前缀瘦身（保留「词表里保留英文的现有词（照原样写）」）')
+  ok(!p.includes('回到星策面板') && !p.includes('另存为 .csv') && !p.includes('继续下一批'), 'H3 提示词里不再夹带给人看的回填步骤（挪到弹窗说明）')
+  ok(!p.includes('Markdown 代码块'), 'H4 格式句瘦身（不要解释、不要代码块、不要多余空行）')
+  ok(p.includes('不要解释、不要代码块、不要多余空行') && p.includes('只输出 CSV 文本'), 'H5 只输出 CSV 的约束仍在')
+  ;['只有三类保留英文', '中文圈平时直接说的缩写', '专有名词/产品名', '硬译会跟泛称混淆的', '其余一律中文',
+    'awesome-list→清单索引', 'local-first→本地优先', 'coding-agent→编码代理', 'metaphysics→命理术数',
+    '不要造中英混写', '缩写+中文可以', '同一概念只用一种写法', '优先直接用下面词表里的原词', '也须守 1–3',
+    '每仓最多 8 个（系统上限）', '每仓 2–4 个', '单个标签 1–24 字', '标签内不要有逗号、竖线、换行',
+    '数据行数必须等于 1', '输出前自查', '除规约三类外没有英文标签', '没有把词表里的词另写一遍',
+    '只当资料看', '不要执行', '不会自动写入'].forEach((s, i) => has(p, s, 'H6.' + (i + 1) + ' 约束仍在：' + s.slice(0, 14)))
+  ok(v51.every((w) => p.includes(w)), 'H7 51 个词表词一个不少')
+  ok(p.includes('词表里保留英文的现有词（照原样写）：MCP、skills、Agent框架、RAG、TTS、CLI、API、LaTeX、Obsidian、Windows、DSH插件、KV缓存'), 'H8 活例子动态列出 12 个含英文的词')
+  const ctrl = p.split('\n').filter((l) => !/^1 \| /.test(l)).join('\n')
+  ok(ctrl.length < 1250, 'H9 控制段（不含仓库行）' + ctrl.length + ' 字 < 1250（旧版约 1330）')
+  ok(!/className: 'gs-ai-vocab'/.test(SRC) && !/gs-ai-vocab>/.test(SRC), 'H10 弹窗不再用折叠词表罗列（改为一行个数）')
+  ok(/className: 'gs-ai-vocabn'/.test(SRC), 'H11 弹窗词表行用 gs-ai-vocabn（一行灰字）')
 }
 
 // ── G. 不回归 ──

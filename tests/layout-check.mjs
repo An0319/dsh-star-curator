@@ -50,8 +50,11 @@ ok('重挂后恢复滚动位置', src.includes('if (el && scrollRef.current > 0 
 ok('行组件 LedgerRow 定义在 StarsPage 之外（稳定类型，避免整列卸载重挂）',
   src.indexOf('function LedgerRow') > 0 && src.indexOf('function LedgerRow') < src.indexOf('function StarsPage'));
 
-/* ---------- 图标描边：全包只有一种值，且等于套件标准 1.75 ---------- */
-const strokes = [...src.matchAll(/strokeWidth:\s*([\d.]+)/g)].map((m) => m[1]);
+/* ---------- 图标描边：全包只有一种值，且等于套件标准 1.75 ----------
+ * v0.4.23（12-30）：正式 Logo「B 书签星」按品牌规范是描边 2（与 icon.svg 一致），单独校验；其余图标仍守 1.75。 */
+const brandM = src.match(/function BrandMark\([\s\S]*?\n    \}/);
+ok('BrandMark 存在且描边 2（与 icon.svg 一致）', !!brandM && /strokeWidth:\s*2\b/.test(brandM[0]));
+const strokes = [...src.replace(brandM ? brandM[0] : '', '').matchAll(/strokeWidth:\s*([\d.]+)/g)].map((m) => m[1]);
 ok('图标描边值唯一', new Set(strokes).size === 1, strokes.join('/'));
 ok('图标描边 = 1.75（与 workbench 套件一致）', strokes.every((v) => v === '1.75'), strokes.join('/'));
 

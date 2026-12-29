@@ -1,6 +1,6 @@
 /**
  * v0.4.23 真机反馈第一批（2026-12-30 维护者圈图）：
- *   1) 页头：标题往上移、描述不再独占一行（同行靠右）、加小标（复用 icon.svg 形状）；不新画 Logo
+ *   1) 页头：标题往上移、描述不再独占一行（同行靠右）；小标先复用旧 icon.svg 被否已撤，12-30 Logo 定稿 B 书签星后改为 BrandMark 进页头与侧栏
  *   2) 「抓取自有仓」从列表上方独占一行 → 页头右上角（只在「我的仓库」页签出现）
  *   3) Stars 动作条：刷新/更新时间留左边；「看哪些」收进互斥分段：全部｜清理建议 N｜归档/掉星 N｜没写用途 N
  *      文案去抽象（「待处理」→「清理建议」、「该一眼」→「作者设只读/掉星」）；删掉动作条里重复的摘要；分段不带「看：」标签
@@ -109,7 +109,10 @@ const mkProps = (extra = {}) => ({
 
 // ── A. 页头：标题上移 + 描述同行靠右 + 小标 ──
 {
-  ok(!/BrandMark|gs-brand/.test(SRC), 'A1 页头不挂小标（现成 icon.svg 的蓝底白星被维护者否掉：偷懒、不好看；小标待正式设计后再进）')
+  // v0.4.23（12-30）：正式 Logo「B 书签星」定稿后进页头与侧栏（之前撤掉的是复用旧蓝圆 icon.svg 的偷懒版）
+  ok(/function BrandMark\(/.test(SRC) && /className: 'gs-brand'/.test(SRC) && /viewBox: '0 0 24 24'/.test(SRC), 'A1 页头小标 = 正式 Logo B 书签星（BrandMark，24 网格）')
+  ok(/function BrandMark\([\s\S]{0,900}M8\.2 4\.1H15\.8A2 2 0 0 1 17\.8 6\.1V20\.4L12 16\.3L6\.2 20\.4V6\.1A2 2 0 0 1 8\.2 4\.1Z/.test(SRC) && /function BrandMark\([\s\S]{0,1200}M12 6\.1C12\.55 8\.7 13\.3 9\.4 15\.9 9\.9/.test(SRC), 'A1b 书签轮廓 + 四芒星路径与 icon.svg 一致')
+  ok(/function BrandMark\([\s\S]{0,700}currentColor/.test(SRC) && !/function BrandMark\([\s\S]{0,700}#1f6feb/.test(SRC), 'A1c 单色 currentColor（不再用旧蓝圆 #1f6feb）')
 
   const page = T.Page({})
   const head = byCls(page, 'w-page-header')[0]
@@ -127,7 +130,9 @@ const mkProps = (extra = {}) => ({
   ok(SRC.includes('.dshw.gs-page .w-page-header{align-items:center;gap:10px 16px;padding-bottom:10px}'), 'A12 页头单行居中 + 底距 22→10')
   ok(SRC.includes('.dshw.gs-page .w-heading{display:flex;align-items:baseline;gap:6px 12px;flex:1 1 auto;min-width:0;flex-wrap:wrap}'), 'A13 标题与描述同一行 flex（窄窗可换行）')
   ok(SRC.includes('.dshw.gs-page .w-heading .w-subtitle{margin:0 0 0 auto!important;font-size:13px;line-height:1.5;white-space:nowrap}'), 'A14 描述同行靠右（margin-left:auto）+ 13px 灰字')
-  ok(SRC.includes("title: '星策', workbench: true, className: 'gs-page'"), 'A15 Page 标题仍是纯文字「星策」（小标撤回）')
+  ok(SRC.includes("title: h(React.Fragment, null, h(BrandMark, { size: 20 }), '星策'), workbench: true, className: 'gs-page'"), 'A15 Page 标题 = 小标 + 文字「星策」（小标在前、标题仍可读）')
+  ok(SRC.includes('.dshw.gs-page .w-heading h1{display:inline-flex;align-items:center;gap:7px}'), 'A15b 页头 h1 是 flex + 7px 间距（小标与标题对齐）')
+  ok(/function WorkbenchIcon\(props\) \{\s*return h\(BrandMark, \{ size: \(props && props\.size\) \|\| 18 \}\)\s*\}/.test(SRC), 'A15c 侧栏「星策」图标也换成 BrandMark（18px，跟随宿主前景色）')
   ok(SRC.includes('subtitle: subtitleOf(vm)'), 'A16 描述文案仍走 subtitleOf(vm)（口径不变）')
   eq(T.subtitleOf({ total: 121, valueSummary: { hotCount: 10 } }), '共 121 个星标 · 升温榜 10 个', 'A17 描述文案不回归')
 }
@@ -282,7 +287,10 @@ const mkProps = (extra = {}) => ({
   ok(SRC.includes("h('details', { className: 'gs-more' }") && SRC.includes("className: 'gs-moreitem'"), 'E14 原生 details 实现（零状态、可键盘展开）')
   const aiDlg = T.AiTagDialog({ ai: { mode: 'existing', scope: 'untagged', size: '20', pick: { batch: [repo(1, 'a/one')], total: 1, untagged: 1 }, text: 'x', untagged: 1, shownCount: 1, msg: '', busy: false }, onClose() {}, onMode() {}, onScope() {}, onSize() {}, onSizeBlur() {}, onJump() {}, onCopy() {} })
   has(textOf(aiDlg).join('|'), '导入 AI 输出的 CSV', 'E15 AI 标签弹窗的回填指引指向弹窗里的「导入 AI 输出的 CSV」（v0.4.23 衔接 P1）')
-  has(SRC, '点「AI 标签 → 导入 AI 输出的 CSV」回填', 'E16 提示词里的回填指引同步')
+  // v0.4.23 瘦身：回填指引（另存为 .csv、继续下一批）从提示词挪回弹窗说明；提示词只留一句给 AI 的边界
+  has(textOf(aiDlg).join('|'), '另存为 .csv 文件', 'E16 弹窗说明里有「另存为 .csv 文件」')
+  has(textOf(aiDlg).join('|'), '继续下一批', 'E16b 弹窗说明里提到「继续下一批」')
+  ok(!SRC.includes('点「AI 标签 → 导入 AI 输出的 CSV」回填'), 'E16c 提示词里不再夹带给人看的回填长句')
 }
 
 // ── F. 标签栏：「展开全部 N 个」钉在同行最右 ──
