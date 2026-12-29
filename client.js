@@ -149,8 +149,6 @@ window.__ModuleLoader__.load({
     .dshw.gs-page .w-heading{display:flex;align-items:baseline;gap:6px 12px;flex:1 1 auto;min-width:0;flex-wrap:wrap}
     .dshw.gs-page .w-heading h1{display:inline-flex;align-items:center}
     .dshw.gs-page .w-heading .w-subtitle{margin:0 0 0 auto!important;font-size:13px;line-height:1.5;white-space:nowrap}
-    .dshw .gs-title{display:inline-flex;align-items:center;gap:8px}
-    .dshw .gs-brand{display:inline-flex;align-items:center;flex:none}
     .dshw .gs-views{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--w-border);border-radius:8px;background:var(--w-soft);flex-wrap:wrap}
     .dshw .gs-views-label{padding:0 4px 0 4px;white-space:nowrap}
     .dshw .gs-viewbtn{appearance:none;border:0;background:transparent;color:var(--w-muted);font:inherit;font-size:12px;line-height:1.4;padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap}
@@ -291,13 +289,6 @@ function createWorkbenchUI(React) {
   function IconButton({ label, icon, ...props }) {
     return h(Button, { ...props, icon, className: cx('w-icon-button', props.className), 'aria-label': label, title: label });
   }
-  // v0.4.23：页头小标——复用插件 icon.svg（蓝底白星）的矢量形状内联，不引外部资源、不新增文件
-  function BrandMark() {
-    return h('span', { className: 'gs-brand', 'aria-hidden': 'true' },
-      h('svg', { viewBox: '0 0 32 32', width: 20, height: 20, focusable: 'false' },
-        h('circle', { cx: 16, cy: 16, r: 13, fill: '#1f6feb' }),
-        h('path', { d: 'M16 8l2.4 5 5.6.6-4.2 3.8 1.2 5.5L16 20.8 11 22.9l1.2-5.5L8 13.6l5.6-.6z', fill: '#fff' })))
-  }
   // v0.4.23：抓取自有仓按钮挪到页头右上角（只在「我的仓库」页签出现）；状态与请求由 Page 持有
   function OwnedFetchButton(props) {
     return h(Button, { icon: 'refresh', variant: 'ghost', disabled: !!props.busy, onClick: props.onClick, title: '联网读取你自己的仓库（含私有仓；只读 GET）' }, props.busy ? '抓取中…' : '抓取自有仓')
@@ -410,7 +401,7 @@ function createWorkbenchUI(React) {
 @media(prefers-reduced-motion:reduce){.dshw *,.dshw *:before{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 `;
   function Styles() { return h('style', null, styles); }
-  return { Icon, Button, IconButton, BrandMark, OwnedFetchButton, Page, Tabs, Status, Empty, Split, Row, Search, Switch, Dialog, Styles, register, styles };
+  return { Icon, Button, IconButton, OwnedFetchButton, Page, Tabs, Status, Empty, Split, Row, Search, Switch, Dialog, Styles, register, styles };
 }
 
     const h = React.createElement
@@ -2559,7 +2550,7 @@ function createWorkbenchUI(React) {
         ? h(W.Status, { tone: 'error' }, '功能契约缺失：' + missing.join('、') + '（升级或合并时丢了功能，先跑 npm test 再看 contract.json）')
         : null
       return h(W.Page, {
-        title: h('span', { className: 'gs-title' }, h(W.BrandMark), '星策'), workbench: true, className: 'gs-page',
+        title: '星策', workbench: true, className: 'gs-page',
         subtitle: subtitleOf(vm),
         // v0.4.21：删掉常驻「重新读取」（只重读本地库，和「刷新星标」混淆）；只有加载失败时在错误条里给「重试」。
         // v0.4.23：抓取自有仓移到页头右上角，只在「我的仓库」页签出现（不再在列表上方独占一行）。
@@ -2731,7 +2722,7 @@ function createWorkbenchUI(React) {
     Object.assign(module.exports, {
       plugin,
       default: plugin,
-      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, BrandMark: W.BrandMark, OwnedFetchButton: W.OwnedFetchButton, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, freshLabelOf: freshLabelOf, subtitleOf: subtitleOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
+      __test: { copyVia: copyVia, clipFallback: clipFallback, Page: Page, OwnedFetchButton: W.OwnedFetchButton, LedgerRow: LedgerRow, OwnedPage: OwnedPage, StarsPage: StarsPage, GrowthBoard: GrowthBoard, ImportDialog: ImportDialog, AiTagDialog: AiTagDialog, SuggestPage: SuggestPage, PendingCard: PendingCard, ConfigPage: ConfigPage, Card: Card, Pill: Pill, filterAndSort: filterAndSort, toCsv: toCsv, score: score, relTime: relTime, Skeleton: Skeleton, Avatar: Avatar, initials: initials, selfCheck: selfCheck, frontRegistry: frontRegistry, statusKey: statusKey, computeStats: computeStats, renderSettingField: renderSettingField, policyLineOf: policyLineOf, policyTextOf: policyTextOf, utcStamp: utcStamp, syncTextOf: syncTextOf, freshLabelOf: freshLabelOf, subtitleOf: subtitleOf, safeHref: safeHref, isTypingTarget: isTypingTarget, writeJson: writeJson, pendingKeySet: pendingKeySet, KIT_VERSION: KIT_VERSION, FEATURE_CONTRACT: FEATURE_CONTRACT, AI_TAG_MODES: AI_TAG_MODES, TAG_COLLAPSED: TAG_COLLAPSED, tagBarView: tagBarView, AI_TAG_DEFAULT_MODE: AI_TAG_DEFAULT_MODE, AI_TAG_BATCH_DEFAULT: AI_TAG_BATCH_DEFAULT, AI_TAG_BATCH_MIN: AI_TAG_BATCH_MIN, AI_TAG_BATCH_MAX: AI_TAG_BATCH_MAX, aiTagPick: aiTagPick, aiTagVocab: aiTagVocab, buildAiTagPrompt: buildAiTagPrompt, jumpToChat: jumpToChat },
     })
     return module.exports
   },

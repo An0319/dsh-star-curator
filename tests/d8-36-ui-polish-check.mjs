@@ -109,12 +109,7 @@ const mkProps = (extra = {}) => ({
 
 // ── A. 页头：标题上移 + 描述同行靠右 + 小标 ──
 {
-  const bm = T.BrandMark()
-  const svg = findAll(bm, (n) => n.type === 'svg')[0]
-  ok(!!svg, 'A1 小标是内联 svg（不引外部图片/不新增资源）')
-  eq(svg && svg.props.viewBox, '0 0 32 32', 'A2 小标沿用 icon.svg 的 32×32 形状')
-  ok(svg && (svg.children || []).some((c) => c.type === 'circle') && (svg.children || []).some((c) => c.type === 'path'), 'A3 小标含圆底 + 星形路径')
-  ok(SRC.includes('function BrandMark()') && SRC.includes("className: 'gs-brand'") && SRC.includes("'aria-hidden': 'true'"), 'A4 小标对读屏隐藏（标题仍读「星策」）')
+  ok(!/BrandMark|gs-brand/.test(SRC), 'A1 页头不挂小标（现成 icon.svg 的蓝底白星被维护者否掉：偷懒、不好看；小标待正式设计后再进）')
 
   const page = T.Page({})
   const head = byCls(page, 'w-page-header')[0]
@@ -124,7 +119,6 @@ const mkProps = (extra = {}) => ({
   eq(kids.length, 2, 'A6 标题区只有两层：标题行 + 描述（描述不再单独占一行）')
   const h1 = findAll(heading, (n) => n.type === 'h1')[0]
   has(textOf(h1).join(''), '星策', 'A7 h1 仍是「星策」')
-  ok(findAll(h1, (n) => String((n.props && n.props.className) || '').includes('gs-brand')).length === 1, 'A8 小标在标题左侧')
   const sub = byCls(head, 'w-subtitle')[0]
   ok(!!sub, 'A9 描述仍在 w-subtitle 里（subtitleOf 输出不变）')
   eq(textOf(sub).join(''), 'GitHub 星标治理', 'A10 无数据时描述回落原文案')
@@ -133,7 +127,7 @@ const mkProps = (extra = {}) => ({
   ok(SRC.includes('.dshw.gs-page .w-page-header{align-items:center;gap:10px 16px;padding-bottom:10px}'), 'A12 页头单行居中 + 底距 22→10')
   ok(SRC.includes('.dshw.gs-page .w-heading{display:flex;align-items:baseline;gap:6px 12px;flex:1 1 auto;min-width:0;flex-wrap:wrap}'), 'A13 标题与描述同一行 flex（窄窗可换行）')
   ok(SRC.includes('.dshw.gs-page .w-heading .w-subtitle{margin:0 0 0 auto!important;font-size:13px;line-height:1.5;white-space:nowrap}'), 'A14 描述同行靠右（margin-left:auto）+ 13px 灰字')
-  ok(SRC.includes("title: h('span', { className: 'gs-title' }, h(W.BrandMark), '星策')"), 'A15 Page 标题挂了小标')
+  ok(SRC.includes("title: '星策', workbench: true, className: 'gs-page'"), 'A15 Page 标题仍是纯文字「星策」（小标撤回）')
   ok(SRC.includes('subtitle: subtitleOf(vm)'), 'A16 描述文案仍走 subtitleOf(vm)（口径不变）')
   eq(T.subtitleOf({ total: 121, valueSummary: { hotCount: 10 } }), '共 121 个星标 · 升温榜 10 个', 'A17 描述文案不回归')
 }
