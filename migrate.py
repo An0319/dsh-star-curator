@@ -23,7 +23,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 import dbpath
 DB = dbpath.db_path()
-REQUIRED_VERSION = 13
+REQUIRED_VERSION = 14
 BACKUP_KEEP = 3  # 与 backup_db.DEFAULT_KEEP 同口径：升级前备份只留最近 3 份
 
 
@@ -376,6 +376,21 @@ def _m12_to_13(con):
 
 
 MIGRATIONS[12] = _m12_to_13
+
+
+def _m13_to_14(con):
+    """v13 -> v14（重点关注）：repo_facts 补 focus（0/1，默认 0）。
+
+    为什么加：用户要能把自己标了「重点关注」的收藏单独看成一篮子（有明确用途、暂时挂起的项目），
+    不靠猜、不跟踪别的项目——只是本地一个开关，写库走 /focus（审计 + 24h 撤销），导出导入 CSV 也带这一列。
+    只加列不改旧列，默认 0（旧收藏一个都不会被自动标成重点关注）。
+    """
+    cols = {r[1] for r in con.execute("PRAGMA table_info(repo_facts)").fetchall()}
+    if "focus" not in cols:
+        con.execute("ALTER TABLE repo_facts ADD COLUMN focus INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONS[13] = _m13_to_14
 
 
 def main(argv=None):

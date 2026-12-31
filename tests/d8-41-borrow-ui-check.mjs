@@ -56,7 +56,7 @@ const NOTE_SEC = '是什么：自动扫描代码仓库里的安全漏洞并给�
 
   const entry = (T.FEATURE_CONTRACT || []).find((f) => f.id === 'stars.devBorrow')
   ok(!!entry && entry.front === 'ConfigPage' && entry.back === '/dsh-star-curator/settings', '契约登记 stars.devBorrow（ConfigPage + /settings）')
-  ok((T.FEATURE_CONTRACT || []).length === 23, '契约 23 条（22→23）')
+  ok((T.FEATURE_CONTRACT || []).length === 24, '契约 24 条（22→23→24，2026-12-31 增 stars.focus）')
   ok(!/['"]devBorrowHint['"]/.test(CLIENT), 'client.js 没有硬编码 devBorrowHint 字面量（通用 settingsSpec 渲染，零改动）')
   ok(!/['"]devBorrowHint['"]/.test(INDEX), 'index.mjs 没有硬编码 devBorrowHint 字面量（开关只一处定义）')
   const libs = readdirSync(join(ROOT, 'lib')).filter((f) => f.endsWith('.mjs') && f !== 'settings.mjs' && f !== 'remind.mjs')

@@ -47,23 +47,25 @@ function main() {
     ok(cols.includes('intent'), '缺 intent 列：' + cols.join(','))
     db.close()
   })
-  check('schema_version = 13（v0.4.21 起底座升到 v13）', () => {
+  check('schema_version = 14（v14 加 focus；v0.4.21 起底座 v13）', () => {
     const { db } = mkDb()
-    eq(db.prepare('SELECT version FROM schema_version').get().version, 13)
+    eq(db.prepare('SELECT version FROM schema_version').get().version, 14)
     db.close()
   })
   {
     const pyPath = join(HERE, '..', '..', 'D8 星策', 'migrate.py')
     if (existsSync(pyPath)) {
-      check('migrate.py 已登记 v9→v10→v11→v12→v13 且 REQUIRED_VERSION=13', () => {
+      check('migrate.py 已登记 v9→v10→v11→v12→v13→v14 且 REQUIRED_VERSION=14', () => {
         const py = readFileSync(pyPath, 'utf8')
         has(py, 'MIGRATIONS[9]')
         has(py, "ADD COLUMN intent TEXT")
-        has(py, 'REQUIRED_VERSION = 13')
+        has(py, 'REQUIRED_VERSION = 14')
         has(py, 'MIGRATIONS[10] = _m10_to_11')
         has(py, 'MIGRATIONS[11] = _m11_to_12')
         has(py, 'MIGRATIONS[12] = _m12_to_13')
         has(py, 'ADD COLUMN archived INTEGER NOT NULL DEFAULT 0')
+        has(py, 'MIGRATIONS[13] = _m13_to_14')
+        has(py, 'ADD COLUMN focus INTEGER NOT NULL DEFAULT 0')
       })
     } else {
       console.log('SKIP migrate.py 已登记 v9→v10→v11（工作区脚本 migrate.py 不在本仓）')

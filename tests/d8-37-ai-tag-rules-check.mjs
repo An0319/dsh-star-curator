@@ -209,7 +209,7 @@ const repo = (id, name, extra = {}) => Object.assign({
   const dRes = T.ImportDialog(Object.assign({}, noopImp, { imp: resSt, newTags: [], continueCount: 5, onContinue() { cont++ } }))
   const cBtn = findAll(dRes, (n) => n.type && n.type.name === 'Button' && textOf(n).join('').includes('继续下一批'))[0]
   ok(!!cBtn, 'E22 结果页有「继续下一批」按钮')
-  has(textOf(cBtn).join(''), '继续下一批（AI 标签，还有 5 个没标签）', 'E23 按钮带剩余没标签个数')
+  has(textOf(cBtn).join(''), '继续下一批（让 AI 打标签，还有 5 个没标签）', 'E23 按钮带剩余没标签个数')
   cBtn.props.onClick()
   eq(cont, 1, 'E24 点了调 onContinue')
   ok(!textOf(T.ImportDialog(Object.assign({}, noopImp, { imp: resSt, newTags: [], continueCount: 0, onContinue() {} }))).join('|').includes('继续下一批'), 'E25 没有没标签的仓就不出现')
@@ -294,8 +294,8 @@ const repo = (id, name, extra = {}) => Object.assign({
 // ── G. 不回归 ──
 {
   eq(PKG.version, '0.4.22', 'G1 版本号仍 0.4.22（未定版）')
-  eq(T.FEATURE_CONTRACT.length, 23, 'G2 契约 23 条（含 stars.devBorrow）')
-  eq(CONTRACT.features.length, 23, 'G3 contract.json 23 条')
+  eq(T.FEATURE_CONTRACT.length, 24, 'G2 契约 24 条（含 stars.devBorrow / stars.focus）')
+  eq(CONTRACT.features.length, 24, 'G3 contract.json 24 条')
   ok(Array.isArray(T.selfCheck()) && T.selfCheck().length === 0, 'G4 selfCheck 全绿')
   ok(T.FEATURE_CONTRACT.some((x) => x.id === 'stars.aiTags' && x.front === 'AiTagDialog' && x.test === 'd8-33-ai-tag-check'), 'G5 stars.aiTags 仍在')
   ok(!/\/dsh-star-curator\/ai/.test(SRC) && !/\/dsh-star-curator\/ai/.test(IDX), 'G6 仍然不新增后端 AI 路由（面板不调模型）')

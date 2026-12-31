@@ -67,7 +67,7 @@ const mkStars = (extra = {}) => T.StarsPage({
     total: 3,
     groups: [{ category: '工具', header: '工具 · 3', items: [repo(1, 'a/one'), repo(2, 'b/two'), repo(3, 'c/three')] }],
     tags: {}, tagIndex: [], valueSignal: {}, settings: { hotPct: 10 },
-    settle: { total: 0, items: [], organize: { total: 0, ids: [] }, summary: { text: '', hint: '' } },
+    settle: { total: 0, items: [], summary: { text: '', hint: '' } },
     sync: { state: 'fresh', last_ok_at: '2026-12-26T12:49:50Z' },
   }, extra),
   onRefresh: () => Promise.resolve({ summary: '已刷新' }),
@@ -79,7 +79,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   eq(PKG.version, '0.4.22', 'A1 package.json 版本 0.4.22')
   ok(IDX.includes("const VERSION = '0.4.22'"), 'A2 lib/index.mjs VERSION 0.4.22')
   eq(CONTRACT.version, '0.4.22', 'A3 contract.json 版本 0.4.22')
-  ok(Array.isArray(CONTRACT.features) && CONTRACT.features.length === 23, 'A4 契约 23 条（v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow）')
+  ok(Array.isArray(CONTRACT.features) && CONTRACT.features.length === 24, 'A4 契约 24 条（2026-12-31 增 stars.focus；v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow）')
   ok(CONTRACT.features.some((f) => f.id === 'stars.aiTags'), 'A5 AI 标签契约仍在')
 }
 
@@ -92,7 +92,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   const tree = mkStars({
     settle: {
       total: 2, items: [{ repo_id: 1, full_name: 'a/one', detail: ['仓库已被作者归档'], reasons: ['archived'] }],
-      organize: { total: 5, ids: [1, 2] }, summary: { text: '', hint: '' },
+      summary: { text: '', hint: '' },
     },
   })
   const bars = findAll(tree, (n) => n.type === 'div' && String(n.props && n.props.className || '').includes('gs-actionbar'))
@@ -100,7 +100,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   const barText = textOf(bars[0]).join('|')
   ok(barText.includes('刷新星标'), 'B5 动作行里有刷新星标')
   ok(barText.includes('作者设只读/掉星 2'), 'B6 视图分段里有「作者设只读/掉星 2」（去抽象、去「归档」词）')
-  ok(barText.includes('没写用途 5'), 'B7 视图分段里有「没写用途 5」')
+  ok(barText.includes('未添加标签 3'), 'B7 视图分段里有「未添加标签 3」（12-31 改；不再提「没写用途」）')
   // 刷新星标按钮的直接父节点就是动作条（不再另起一行）
   const refreshBtn = findAll(bars[0], (n) => textOf(n).join('') === '刷新星标')[0]
   ok(!!refreshBtn, 'B8 动作行里能定位到刷新按钮节点')
@@ -112,17 +112,28 @@ const mkStars = (extra = {}) => T.StarsPage({
   ok(textOf(ebars[0]).join('').includes('刷新星标'), 'B11 空库仍能点刷新星标')
 }
 
-// ── C. 「整理用途」改名「没写用途」 ──
+// ── C. 视图分段：全部 / 新增项目 / 未添加标签 / 重点关注（12-31 改；撤「没写用途」） ──
 {
   ok(!SRC.includes('整理用途'), 'C1 源码里不再出现看不懂的「整理用途」')
-  ok(SRC.includes("'没写用途 '"), 'C2 新标签为「没写用途 N 个」')
-  ok(SRC.includes('还没写「打算用来做什么」的仓库；不主动催，只在你自己点的时候列'), 'C3 悬停说明点明是「打算用来做什么」')
+  ok(SRC.includes("'未添加标签 '"), 'C2 视图标签为「未添加标签 N」')
+  ok(SRC.includes('还没打任何标签的仓库（可先勾选，再点「让 AI 打标签」）'), 'C3 悬停说明点明「还没打任何标签」+ 引导勾选后让 AI 打标签')
   ok(SRC.includes("'aria-pressed': on") && SRC.includes("' gs-view-on'") && SRC.includes("viewBtn('all', '全部'"), 'C4 视图分段互斥单选：aria-pressed + 选中底色 + 有「全部」可回')
-  const tree = mkStars({ settle: { total: 0, items: [], organize: { total: 7, ids: [1] }, summary: { text: '', hint: '没有需要看的' } } })
+  ok(!SRC.includes('没写用途'), 'C5 源码里不再出现「没写用途」（只帮看清挂起的项目，不提醒旧债务）')
+  const nowIso = new Date().toISOString()
+  const tree = mkStars({
+    groups: [{ category: '工具', header: '工具 · 3', items: [
+      Object.assign(repo(1, 'a/one'), { focus: 1 }),
+      Object.assign(repo(2, 'b/two'), { stargazed_at: nowIso }),
+      repo(3, 'c/three'),
+    ] }],
+    settle: { total: 0, items: [], summary: { text: '', hint: '没有需要看的' } },
+  })
   const bar = findAll(tree, (n) => n.type === 'div' && String(n.props && n.props.className || '').includes('gs-actionbar'))[0]
   const t = textOf(bar).join('|')
-  ok(t.includes('没写用途 7'), 'C5 视图分段里渲染出「没写用途 7」')
-  ok(!t.includes('没有需要看的'), 'C5b 动作条不再重复「该看一眼」摘要文案（挪进该视图面板顶部）')
+  ok(t.includes('新增项目 1'), 'C6 视图分段里渲染出「新增项目 1」（近 7 天星标）')
+  ok(t.includes('未添加标签 3'), 'C7 视图分段里渲染出「未添加标签 3」')
+  ok(t.includes('重点关注 1'), 'C8 视图分段里渲染出「重点关注 1」')
+  ok(!t.includes('没有需要看的'), 'C9 动作条不再重复「该看一眼」摘要文案（挪进该视图面板顶部）')
 }
 
 // ── D. 标签收起 / 展开 ──
@@ -185,7 +196,7 @@ const mkStars = (extra = {}) => T.StarsPage({
 {
   const must = ['上面的数字', '上次同步', '可调项', '固定策略（只读）', '登录（主路）', '口令上锁', '细粒度令牌']
   must.forEach((k) => ok(SRC.includes("['" + k + "'"), 'E1 说明条目含「' + k + '」'))
-  ok(SRC.includes('schema 版本＝本地库结构版本（现在是 v13）'), 'E2 说明写清 schema 版本')
+  ok(SRC.includes('schema 版本＝本地库结构版本（现在是 v14）'), 'E2 说明写清 schema 版本')
   ok(SRC.includes('最近一次成功把 GitHub 星标完整拉下来的时间'), 'E3 说明写清「上次同步」口径')
   ok(SRC.includes('默认关，打开后才按天记快照'), 'E4 说明写清涨幅开关默认关')
   ok(SRC.includes('备份只留最近 3 份；单条改动 24 小时内可撤销'), 'E5 说明写清固定策略')
@@ -207,7 +218,7 @@ const mkStars = (extra = {}) => T.StarsPage({
   // 不因为改名把「归档/掉星」入口丢了
   ok(SRC.includes('作者设只读/掉星 '), 'F5 作者设只读/掉星入口仍在（由「该一眼」改名）')
   // 动作条里不出现「整理用途」旧词
-  ok(!textOf(mkStars({ settle: { total: 1, items: [], organize: { total: 1, ids: [] }, summary: { hint: '' } } })).join('').includes('整理用途'), 'F6 渲染结果里没有旧词')
+  ok(!textOf(mkStars({ settle: { total: 1, items: [], summary: { hint: '' } } })).join('').includes('整理用途'), 'F6 渲染结果里没有旧词')
 }
 
 console.log((fail ? 'FAIL' : 'PASS') + ' d8-34-ui-feedback-check ' + pass + '/' + (pass + fail))

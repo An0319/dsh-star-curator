@@ -143,7 +143,7 @@ const iso = (msAgo) => new Date(NOW - msAgo).toISOString().replace(/\.\d{3}Z$/, 
   const p = join(mkdtempSync(join(tmpdir(), 'd8g-sch-')), 'l.db')
   const db = new DatabaseSync(p)
   db.exec(SCHEMA)
-  eq(db.prepare('SELECT version FROM schema_version').get().version, 13, 'C1 schema_version=13')
+  eq(db.prepare('SELECT version FROM schema_version').get().version, 14, 'C1 schema_version=14')
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
   ok(tables.includes('owned_snapshots'), 'C2 owned_snapshots 表存在')
   const fcols = db.prepare('PRAGMA table_info(repo_facts)').all().map((r) => r.name)

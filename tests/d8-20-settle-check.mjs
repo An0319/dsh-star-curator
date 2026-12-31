@@ -4,7 +4,7 @@
  *
  * v2（2026-12-26 20:22 维护者质问后重做）：
  *   · 信号只有两个客观事实：archived（仓库被归档）、dropped（比上次快照明显掉星）
- *   · 没有 90 天轮转、没有「没写用途」主动催（只统计在 organize，用户主动点「整理用途」才列）
+ *   · 没有 90 天轮转、没有「没写用途」主动催；2026-12-31 维护者判决：连 organize 统计也撤掉（只是提醒旧债务，没意义）
  *   · 「忽略这次」按原因静音：同一原因不再提，出现新原因仍提醒
  */
 import { readFileSync } from 'node:fs'
@@ -117,20 +117,19 @@ function main() {
     eq(r.total, 0)
   })
 
-  // —— E. 「没写用途」不主动催，只进 organize
-  check('没写用途只统计在 organize，不进清单、不进 total', () => {
+  // —— E. 「没写用途」/ organize 已撤（2026-12-31 维护者判决：只是提醒旧债务，没意义）
+  check('computeSettle 不再输出 organize（返回值与 summary 都没有）', () => {
     const r = computeSettle({ facts: [fact(1), fact(2, { intent: '用在检索层' })], snapsByRepo: {}, nowIso: NOW })
     eq(r.total, 0)
-    eq(r.organize.total, 1)
-    eq(JSON.stringify(r.organize.ids), JSON.stringify([1]))
+    ok(!('organize' in r), '返回值里不该再有 organize')
+    ok(!('organize' in r.summary), 'summary 里不该再有 organize')
   })
-  check('写了意图 → 不在 organize', () => {
-    const r = computeSettle({ facts: [fact(1, { intent: '用在检索层' })], snapsByRepo: {}, nowIso: NOW })
-    eq(r.organize.total, 0)
+  check('没写用途的仓不会被自动列进清理清单（不催）', () => {
+    const r = computeSettle({ facts: [fact(1, { user_note: null, intent: null }), fact(2, { user_note: '做什么：一个测试仓库', intent: null })], snapsByRepo: {}, nowIso: NOW })
+    eq(r.total, 0)
   })
-  check('自己写过备注（非模板）→ 不算没写用途', () => {
-    const r = computeSettle({ facts: [fact(1, { user_note: '我要拿它做检索层' })], snapsByRepo: {}, nowIso: NOW })
-    eq(r.organize.total, 0)
+  check('templateNote 纯函数仍保留（识别 AI 模板句，供别处复用）', () => {
+    ok(templateNote('做什么：x') === true && templateNote('我要拿它做检索层') === false)
   })
 
   // —— F. 「忽略这次」按原因静音：同原因不再提，新原因仍提醒
@@ -179,11 +178,12 @@ function main() {
     ok(src.includes('/dsh-star-curator/settle/mute'), 'index 缺静音路由')
     ok(/\bsettle,\s*\n?\s*\}\)/.test(src) || src.includes('settle,') && src.includes('pendingAt'), 'list 返回里没有 settle 字段')
   })
-  check('前端有「作者设只读/掉星」「没写用途」「忽略这次」入口（不新增页签）', () => {
+  check('前端有「作者设只读/掉星」「忽略这次」入口；「没写用途」视图已撤（不新增页签）', () => {
     const src = readFileSync(join(HERE, '..', 'client.js'), 'utf8')
     ok(src.includes('作者设只读/掉星 '), '前端缺「作者设只读/掉星」入口（由「该一眼」改名，去「归档」词）')
-    ok(src.includes('没写用途 '), '前端缺「没写用途」入口（v0.4.22 由「整理用途」改名，维护者看不懂原词）')
     ok(src.includes('忽略这次'), '前端缺「忽略这次」按钮')
+    ok(!src.includes('没写用途 '), '「没写用途」视图入口应已撤掉（12-31 判决）')
+    ok(!/settle\.organize/.test(src), '前端不应再读 settle.organize')
   })
 
   // —— I. holdout：边界

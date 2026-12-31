@@ -87,15 +87,14 @@ const btnByText = (node, t) => findAll(node, (n) => n.type === 'button' && textO
 const repo = (id, name) => ({ repo_id: id, full_name: name, language: 'JavaScript', stars: 100, status: '已确认', category: '工具', tags: [] })
 const vmBase = () => ({
   total: 3,
-  groups: [{ category: '工具', header: '工具 · 3', items: [repo(1, 'a/one'), repo(2, 'b/two'), repo(3, 'c/three')] }],
-  tags: {}, tagIndex: [], valueSignal: {}, settings: { hotPct: 10 },
+  groups: [{ category: '工具', header: '工具 · 3', items: [repo(1, 'a/one'), repo(2, 'b/two'), Object.assign(repo(3, 'c/three'), { tags: ['工具'] })] }],
+  tags: { 3: ['工具'] }, tagIndex: [], valueSignal: {}, settings: { hotPct: 10 },
   pending: [{ repo_id: 2, full_name: 'b/two', verdict: 'clean' }],
   settle: {
     total: 2, ids: [1, 3], items: [
       { repo_id: 1, full_name: 'a/one', detail: ['作者已把仓库设为只读、不再更新（GitHub 上叫 Archived）'], reasons: ['archived'] },
       { repo_id: 3, full_name: 'c/three', detail: ['比上次快照掉星 5'], reasons: ['dropped'] },
     ],
-    organize: { total: 2, ids: [1, 2] },
     summary: { archived: 1, dropped: 1, text: '有变化 2 个（作者设只读 1 · 掉星 1）', hint: '' },
   },
   sync: { state: 'fresh', last_ok_at: '2026-12-26T12:49:50Z' },
@@ -166,7 +165,7 @@ const mkProps = (extra = {}) => ({
   ok(SRC.includes('未抓取过（点右上角「抓取自有仓」）') && SRC.includes('再点右上角「抓取自有仓」就会同步进来'), 'B15 详情/提示文案同步改指右上角')
 }
 
-// ── C. 视图分段：全部｜清理建议 N｜归档/掉星 N｜没写用途 N ──
+// ── C. 视图分段：全部｜新增项目 N｜未添加标签 N｜重点关注 N｜清理建议 N｜作者设只读/掉星 N（12-31 改） ──
 {
   const tree = T.StarsPage(mkProps())
   const bar = byCls(tree, 'gs-actionbar')[0]
@@ -178,7 +177,8 @@ const mkProps = (extra = {}) => ({
   has(bt, '清理建议 1', 'C4 视图「清理建议 N」')
   has(bt, '作者设只读/掉星 2', 'C5 视图「作者设只读/掉星 N」（具体说法，不用「归档」）')
   hasNot(bt, '归档', 'C5b 视图里不出现「归档」二字')
-  has(bt, '没写用途 2', 'C6 视图「没写用途 N」')
+  has(bt, '未添加标签 2', 'C6 视图「未添加标签 N」（12-31 改；不再提「没写用途」）')
+  hasNot(bt, '没写用途', 'C6b 动作条不再出现「没写用途」')
   hasNot(bt, '只看待处理', 'C7 不再出现「只看待处理」')
   hasNot(bt, '该一眼', 'C8 动作条不再出现抽象词「该一眼」')
   hasNot(bt, '归档 1 · 掉星 1', 'C9 动作条不再重复「归档 N · 掉星 M」摘要（挪进面板）')
@@ -186,7 +186,7 @@ const mkProps = (extra = {}) => ({
 
   const views = byCls(bar, 'gs-views')[0]
   const vbtns = findAll(views, (n) => n.type === 'button')
-  eq(vbtns.length, 4, 'C11 分段共 4 个 chip（全部 + 三个视图）')
+  eq(vbtns.length, 4, 'C11 分段共 4 个 chip（全部 + 未添加标签 + 清理建议 + 作者设只读/掉星；新增项目/重点关注为 0 时不占位）')
   const all0 = vbtns.filter((b) => textOf(b).join('') === '全部')[0]
   ok(String(all0.props.className).includes('gs-view-on') && all0.props['aria-pressed'] === true, 'C12 默认选中「全部」：底色 + aria-pressed')
   const others = vbtns.filter((b) => b !== all0)
@@ -194,13 +194,14 @@ const mkProps = (extra = {}) => ({
   ok(others.every((b) => typeof b.props.onClick === 'function' && b.props.type === 'button'), 'C14 chip 是普通 button（非 submit）')
 
   ok(SRC.includes("const vwS = React.useState('all'), view = vwS[0], setView = vwS[1]"), 'C15 单一 view 状态（互斥）')
-  ok(SRC.includes("const onlyPending = view === 'pending'") && SRC.includes("const settleOnly = view === 'settle'") && SRC.includes("const organizeOnly = view === 'organize'"), 'C16 三个旧布尔改成派生（同一时刻只能选一个）')
+  ok(SRC.includes("const onlyPending = view === 'pending'") && SRC.includes("const settleOnly = view === 'settle'") && SRC.includes("const newOnly = view === 'new'") && SRC.includes("const untaggedOnly = view === 'untagged'") && SRC.includes("const focusOnly = view === 'focus'"), 'C16 各视图布尔都由单一 view 派生（同一时刻只能选一个；12-31 换 new/untagged/focus）')
+  ok(!/organizeOnly/.test(SRC), 'C16b 旧的 organizeOnly 已撤')
   ok(!/setOnlyPending|setSettleOnly|setOrganizeOnly/.test(SRC), 'C17 旧的各自 toggle 写法已撤')
 
   // 无待看项时只出「全部」
-  const quiet = T.StarsPage({ vm: { total: 1, groups: [{ category: '工具', header: '工具 · 1', items: [repo(1, 'a/one')] }], tags: {}, tagIndex: [], valueSignal: {}, settings: {}, settle: { total: 0, items: [], organize: { total: 0, ids: [] }, summary: { archived: 0, dropped: 0, text: '没有需要看的', hint: '' } }, sync: {} } })
+  const quiet = T.StarsPage({ vm: { total: 1, groups: [{ category: '工具', header: '工具 · 1', items: [repo(1, 'a/one')] }], tags: { 1: ['工具'] }, tagIndex: [], valueSignal: {}, settings: {}, settle: { total: 0, items: [], summary: { archived: 0, dropped: 0, text: '没有需要看的', hint: '' } }, sync: {} } })
   const qbtns = findAll(byCls(quiet, 'gs-views')[0], (n) => n.type === 'button')
-  eq(qbtns.length, 1, 'C18 三个视图都为 0 时只留「全部」')
+  eq(qbtns.length, 1, 'C18 各视图都为 0 时只留「全部」')
   hasNot(textOf(byCls(quiet, 'gs-actionbar')[0]).join('|'), '没有需要看的', 'C19 无待看项时摘要文案也不挂在动作条上')
 
   // 标签与行内徽标：待处理 → 清理建议
@@ -250,9 +251,9 @@ const mkProps = (extra = {}) => ({
   btnByText(tree2, '忽略这次').props.onClick()
   ok(ignored.length === 1 && ignored[0][0] === 1 && JSON.stringify(ignored[0][1]) === '["archived"]', 'D8 「忽略这次」把 repo_id 与原因传给回调')
 
-  tree = click('没写用途 2')
+  tree = click('未添加标签 2')
   tx = textOf(tree).join('|')
-  ok(tx.includes('a/one') && tx.includes('b/two') && !tx.includes('c/three'), 'D9 点「没写用途 2」→ 只剩没写用途的仓')
+  ok(tx.includes('a/one') && tx.includes('b/two') && !tx.includes('c/three'), 'D9 点「未添加标签 2」→ 只剩还没打任何标签的仓（列表真的筛了）')
   tree = click('全部')
   tx = textOf(tree).join('|')
   ok(tx.includes('a/one') && tx.includes('b/two') && tx.includes('c/three'), 'D10 点「全部」→ 回到全量')
@@ -279,7 +280,7 @@ const mkProps = (extra = {}) => ({
   const directBtns = direct.filter((k) => typeof k.type === 'function' && typeof k.props.onClick === 'function')
   const dtexts = directBtns.map((k) => textOf(k).join(''))
   ok(dtexts.includes('导出 CSV'), 'E9 导出 CSV 仍在工具条常态位')
-  ok(dtexts.includes('AI 标签'), 'E10 AI 标签仍在工具条常态位（本轮不动其细节）')
+  ok(dtexts.includes('让 AI 打标签'), 'E10 「让 AI 打标签」仍在工具条常态位（12-31 改名）')
   ok(!dtexts.includes('导入 CSV'), 'E11 导入 CSV 不再是工具条直属按钮')
 
   ok(SRC.includes('.dshw .gs-moremenu{position:absolute;right:0;top:calc(100% + 4px)'), 'E12 菜单浮层贴右展开')
@@ -333,7 +334,7 @@ const mkProps = (extra = {}) => ({
 // ── G. 不回归 ──
 {
   eq(PKG.version, '0.4.22', 'G1 版本号仍为 0.4.22（维护者：版本号不改，等全部改完再定）')
-  eq(CONTRACT.features.length, 23, 'G2 功能契约 23 条（v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow；UI 打磨这批本身不增删）')
+  eq(CONTRACT.features.length, 24, 'G2 功能契约 24 条（2026-12-31 增 stars.focus；v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow）')
   ok(Array.isArray(T.selfCheck()) && T.selfCheck().length === 0, 'G3 selfCheck 全绿')
   ok(!/dangerouslySetInnerHTML/.test(SRC), 'G4 不注入 HTML')
   ok(SRC.includes('逐仓跑一遍本地固定规则打分') && SRC.includes('不给一键取消'), 'G5 清理建议页折叠说明与交互边界仍在')

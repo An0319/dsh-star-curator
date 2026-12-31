@@ -102,6 +102,13 @@
       "test": "d8-20-intent-check"
     },
     {
+      "id": "stars.focus",
+      "front": "onFocus",
+      "kind": "prop",
+      "back": "/dsh-star-curator/focus",
+      "test": "d8-42-focus-views-check"
+    },
+    {
       "id": "auth.device",
       "front": "onAuthDeviceStart",
       "kind": "prop",

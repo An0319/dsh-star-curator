@@ -11,7 +11,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE schema_version (
   version INTEGER NOT NULL
 );
-INSERT INTO schema_version(version) VALUES (13);
+INSERT INTO schema_version(version) VALUES (14);
 
 -- R2：客观事实（唯一事实源）
 CREATE TABLE repo_facts (
@@ -33,6 +33,7 @@ CREATE TABLE repo_facts (
   user_note     TEXT,                               -- 维护者改写的一句话定位（优先展示；P1 可编辑）
   note_updated_at TEXT,                             -- user_note 最后修改时间
   intent        TEXT,                               -- D8-20-2：我打算拿它做什么（≤30 字，可空；收藏→待办的开关）
+  focus         INTEGER NOT NULL DEFAULT 0,         -- v14：重点关注（1=用户自己标的「挂起」篮子；不进 GitHub，只是本地标记）
   starred       INTEGER NOT NULL DEFAULT 1,          -- D8-22-2：仍在星标集合里（0=已取消；行保留，可逆）
   unstared_at   TEXT,                               -- D8-22-2：取消 star 被对账到的时间（ISO8601）
   created_at    TEXT NOT NULL DEFAULT (datetime('now')),

@@ -62,6 +62,8 @@ const SUITES = [
   ['d8-39-borrow-core-check', false],
   ['d8-40-borrow-hook-check', true],
   ['d8-41-borrow-ui-check', true],
+  // v14（12-31）：新增项目 / 未添加标签 / 重点关注 + 勾选让 AI 打标签（内容二选一 + 备注模板）+ 备注换行
+  ['d8-42-focus-views-check', false],
   ['d8-19-copy-check', false],
 ]
 
