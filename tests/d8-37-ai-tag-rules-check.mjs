@@ -9,7 +9,7 @@
  *  D. 四档「每仓几个」：粗略 1–2 / 标准 2–4（默认）/ 详尽 4–8 / 不限制；撤掉「全英文」；旧 id 回落默认
  *  E. 衔接 P1–P3：弹窗里「导入 AI 输出的 CSV」；导入预览标「词表外新词」（当次提示，不落库）；导完「继续下一批」
  *  F. 词表治理（Q5）：tagVocabRequest（改名/合并走已有路由）；ConfigPage「标签词表」渲染；契约 stars.tagVocab
- *  G. 不回归：契约 22 条、版本仍 0.4.22、selfCheck 绿、stars.aiTags 仍在
+ *  G. 不回归：契约 24 条、版本 0.5.0、selfCheck 绿、stars.aiTags 仍在
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -293,7 +293,7 @@ const repo = (id, name, extra = {}) => Object.assign({
 
 // ── G. 不回归 ──
 {
-  eq(PKG.version, '0.4.22', 'G1 版本号仍 0.4.22（未定版）')
+  eq(PKG.version, '0.5.0', 'G1 版本号 0.5.0（2027-01-01 维护者拍板）')
   eq(T.FEATURE_CONTRACT.length, 24, 'G2 契约 24 条（含 stars.devBorrow / stars.focus）')
   eq(CONTRACT.features.length, 24, 'G3 contract.json 24 条')
   ok(Array.isArray(T.selfCheck()) && T.selfCheck().length === 0, 'G4 selfCheck 全绿')

@@ -333,7 +333,7 @@ const mkProps = (extra = {}) => ({
 
 // ── G. 不回归 ──
 {
-  eq(PKG.version, '0.4.22', 'G1 版本号仍为 0.4.22（维护者：版本号不改，等全部改完再定）')
+  eq(PKG.version, '0.5.0', 'G1 版本号 0.5.0（2027-01-01 维护者拍板）')
   eq(CONTRACT.features.length, 24, 'G2 功能契约 24 条（2026-12-31 增 stars.focus；v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow）')
   ok(Array.isArray(T.selfCheck()) && T.selfCheck().length === 0, 'G3 selfCheck 全绿')
   ok(!/dangerouslySetInnerHTML/.test(SRC), 'G4 不注入 HTML')

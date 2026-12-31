@@ -1,10 +1,10 @@
 /**
- * v0.4.22 真机反馈（2026-12-26 21:48 维护者五问）：
+ * v0.5.0 真机反馈（2026-12-26 21:48 维护者五问）：
  *   1) 顶部「刷新星标」独占一行 → 与「该看一眼 / 没写用途」合成一条动作行
  *   2) 标签太多 → 默认收起（前 12 个），可展开 / 收起；搜索时全量；已选中的始终露出
  *   3) 「整理用途」看不懂 → 改名「没写用途」并加悬停解释
  *   4) 「数据与健康 → 说明」补上健康数字 / 上次同步 / 可调项 / 固定策略 / 登录（上传体检条目 12-30 已删）
- *   5) 版本 0.4.22 对齐（package / lib / contract）
+ *   5) 版本 0.5.0 对齐（package / lib / contract；2027-01-01 维护者拍板 0.5.0）
  * 全假对象，不联网不碰真库。
  */
 import { readFileSync } from 'node:fs'
@@ -76,10 +76,10 @@ const mkStars = (extra = {}) => T.StarsPage({
 
 // ── A. 版本与契约 ──
 {
-  eq(PKG.version, '0.4.22', 'A1 package.json 版本 0.4.22')
-  ok(IDX.includes("const VERSION = '0.4.22'"), 'A2 lib/index.mjs VERSION 0.4.22')
-  eq(CONTRACT.version, '0.4.22', 'A3 contract.json 版本 0.4.22')
-  ok(Array.isArray(CONTRACT.features) && CONTRACT.features.length === 24, 'A4 契约 24 条（2026-12-31 增 stars.focus；v0.4.23 增 stars.tagVocab；v0.4.22 方案/20 增 stars.devBorrow）')
+  eq(PKG.version, '0.5.0', 'A1 package.json 版本 0.5.0')
+  ok(IDX.includes("const VERSION = '0.5.0'"), 'A2 lib/index.mjs VERSION 0.5.0')
+  eq(CONTRACT.version, '0.5.0', 'A3 contract.json 版本 0.5.0')
+  ok(Array.isArray(CONTRACT.features) && CONTRACT.features.length === 24, 'A4 契约 24 条（2026-12-31 增 stars.focus；v0.4.23 增 stars.tagVocab；v0.5.0 方案/20 增 stars.devBorrow）')
   ok(CONTRACT.features.some((f) => f.id === 'stars.aiTags'), 'A5 AI 标签契约仍在')
 }
 

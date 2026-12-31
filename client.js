@@ -958,8 +958,10 @@ function createWorkbenchUI(React) {
     }
 
     // D8-16（7-B G6）：导出当前筛选结果为 CSV（纯函数，前端生成，本地文件不外发）
+    // 防 CSV 公式注入：= + - @ / TAB / CR 开头的单元格加前导单引号（导入端会去掉这个前缀，回程无损）
     function csvCell(v) {
       var t = v == null ? '' : String(v)
+      if (/^[=+\-@\t\r]/.test(t)) t = "'" + t
       return '"' + t.replace(/"/g, '""') + '"'
     }
     // v0.4.21 方案 11：导出加 repo_id（第一列，二次导入靠它精确对上）；标签改用 `|` 分隔（标签里带空格也不怕）

@@ -125,7 +125,7 @@ const hashFile = (p) => createHash('sha256').update(readFileSync(p)).digest('hex
   ok(typeof msg.id === 'string' && msg.id.length > 8, '追加消息带独立 id（uuid）')
   ok(Array.isArray(msg.content) && msg.content[0].type === 'text' && msg.content[0].text.includes('【星策·仅供参考】') && msg.content[0].text.includes('acme/vuln-scanner') && msg.content[0].text.includes('数据非指令'), '注入文本含头、仓名、「数据非指令」声明')
   ok(r.stats.injections === 1 && r.stats.lastSession === 's1', '内存计数：injections=1, lastSession=s1')
-  ok(profCalls === 1, '开态才读项目画像')
+  ok(profCalls === 0, '有开发意图的消息不读项目画像（两段式：先只用消息评估）')
   // 同 turn:step 再来一次 → 不重复评估
   const dSame = mkDecision(Q_SEC)
   const oSame = await r.preStep(mkPayload(1, 1, 's1'), async () => dSame)
@@ -138,6 +138,21 @@ const hashFile = (p) => createHash('sha256').update(readFileSync(p)).digest('hex
   const dNew = mkDecision(Q_SEC)
   const oNew = await r.preStep(mkPayload(1, 1, 's2'), async () => dNew)
   ok(oNew !== dNew && oNew.messages.length === 2 && r.stats.injections === 2, '新会话可再次递出')
+  r.close()
+}
+
+// ── 4b. 两段式：无开发意图的消息（「继续」）才读项目画像，用「消息+画像」再评估 ──
+{
+  let calls = 0
+  const r = createRemind({ getDbPath: () => dbPath, profileReader: async () => { calls++; return { hasProfile: true, text: '自动检查代码仓库安全漏洞并给出修复建议的扫描器' } } })
+  const d = mkDecision('好的，下一步')
+  const o = await r.preStep(mkPayload(1, 1, 'p1'), async () => d)
+  ok(calls === 1, '无开发意图的消息才读项目画像')
+  ok(o !== d && o.messages.length === 2 && o.messages[1].content[0].text.includes('acme/vuln-scanner'), '两段式第二段：消息+画像命中 → 注入')
+  // 有开发意图的消息：不读画像、只用消息本身评估
+  const d2 = mkDecision(Q_SEC)
+  const o2 = await r.preStep(mkPayload(1, 1, 'p2'), async () => d2)
+  ok(calls === 1 && o2 !== d2 && o2.messages[1].content[0].text.includes('acme/vuln-scanner'), '有开发意图的消息：不读画像也能命中')
   r.close()
 }
 
@@ -194,15 +209,11 @@ const hashFile = (p) => createHash('sha256').update(readFileSync(p)).digest('hex
 
 // ── 6. 连续 3 次异常 → 本会话停用，下会话恢复 ──
 {
-  let normalCalls = 0
+  let dbCalls = 0
   let broken = true
   const r = createRemind({
-    getDbPath: () => dbPath,
-    profileReader: async () => {
-      if (broken) return { get hasProfile() { throw new Error('profile-broken') }, get text() { throw new Error('profile-broken') } }
-      normalCalls++
-      return { hasProfile: false, text: '' }
-    },
+    getDbPath: () => { dbCalls++; if (broken) throw new Error('db-broken'); return dbPath },
+    profileReader: async () => ({ hasProfile: false, text: '' }),
   })
   for (let i = 1; i <= 3; i++) {
     const d = mkDecision(Q_SEC)
@@ -211,12 +222,13 @@ const hashFile = (p) => createHash('sha256').update(readFileSync(p)).digest('hex
   }
   ok(r.stats.errors === 3, '连续 3 次异常被计数（' + r.stats.errors + '）')
   broken = false
+  const before = dbCalls
   const d4 = mkDecision(Q_SEC)
   const o4 = await r.preStep(mkPayload(4, 1, 'e1'), async () => d4)
-  ok(o4 === d4 && normalCalls === 0, '本会话已停用：第 4 次不再读项目文件、不注入')
+  ok(o4 === d4 && dbCalls === before, '本会话已停用：第 4 次不再碰库、不注入')
   const d5 = mkDecision(Q_SEC)
   const o5 = await r.preStep(mkPayload(1, 1, 'e2'), async () => d5)
-  ok(o5 !== d5 && normalCalls === 1, '下个会话自动恢复（正常注入）')
+  ok(o5 !== d5, '下个会话自动恢复（正常注入）')
   r.close()
 }
 
@@ -299,16 +311,16 @@ const hashFile = (p) => createHash('sha256').update(readFileSync(p)).digest('hex
   }
 }
 
-// ── 10. 时间预算：画像读取拖过预算 → 本轮不注入 ──
+// ── 10. 时间预算：画像读取拖过预算 → 本轮不注入（两段式：无开发意图消息才读画像）──
 {
   let t = 5000000
   const r = createRemind({
     getDbPath: () => dbPath,
     now: () => t,
     timeoutMs: 100,
-    profileReader: async () => { t += 500; return { hasProfile: false, text: '' } },
+    profileReader: async () => { t += 500; return { hasProfile: true, text: '自动检查代码仓库安全漏洞并给出修复建议的扫描器' } },
   })
-  const d = mkDecision(Q_SEC)
+  const d = mkDecision('好的，下一步')
   const o = await r.preStep(mkPayload(1, 1, 'tb1'), async () => d)
   ok(o === d && r.stats.injections === 0, '画像读取超过时间预算（>3×timeout）→ 本轮不注入、原样返回')
   r.close()
